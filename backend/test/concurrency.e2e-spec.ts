@@ -9,6 +9,7 @@ import { formatISO, addHours, startOfHour } from 'date-fns';
 import { randomUUID } from 'crypto';
 import { assertSafeTestDatabaseUrl } from './helpers/test-database-guard';
 import { CURRENT_TOS_VERSION } from '../src/policies/constants/policies.constant';
+import { KioskService } from '../src/kiosk/kiosk.service';
 
 // Deconflicted reserved fictional NANP range: 202-555-0120 to 202-555-0125, 202-555-0129
 // Guarantees zero namespace overlap with booking-domain or other test suites.
@@ -147,6 +148,21 @@ async function cleanupConcurrencyFixtures(
         where: { id: ts.id },
       });
     }
+  }
+
+  // 8. Delete concurrency test kiosk fixtures (scoped by prefix)
+  const kioskDevices = await prisma.kioskDevice.findMany({
+    where: { name: { startsWith: 'Kiosk-Concurrency-Device-' } },
+    select: { id: true },
+  });
+  const deviceIds = kioskDevices.map((d) => d.id);
+  if (deviceIds.length > 0) {
+    await prisma.kioskSession.deleteMany({
+      where: { deviceId: { in: deviceIds } },
+    });
+    await prisma.kioskDevice.deleteMany({
+      where: { id: { in: deviceIds } },
+    });
   }
 }
 
@@ -346,5 +362,83 @@ describe('Concurrency & Idempotency (e2e)', () => {
       where: { idempotencyKey: key },
     });
     expect(appts.length).toBe(1);
+  });
+
+  it('Kiosk Setup Code Single-Use Concurrency: exactly one enrollment succeeds, concurrent duplicate rejected with 401', async () => {
+    const kioskService = app.get(KioskService);
+    const rawCode = await kioskService.generateSetupCode();
+    const createdCode = await prisma.kioskSetupCode.findFirst({
+      where: { usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(createdCode).toBeDefined();
+
+    try {
+      const [res1, res2] = await Promise.all([
+        request(app.getHttpServer() as Server)
+          .post('/api/kiosk/enroll')
+          .set('Origin', testAppOrigin)
+          .send({
+            code: rawCode,
+            deviceName: 'Kiosk-Concurrency-Device-1',
+          }),
+        request(app.getHttpServer() as Server)
+          .post('/api/kiosk/enroll')
+          .set('Origin', testAppOrigin)
+          .send({
+            code: rawCode,
+            deviceName: 'Kiosk-Concurrency-Device-2',
+          }),
+      ]);
+
+      const statuses = [res1.status, res2.status].sort();
+      expect(statuses).toEqual([200, 401]);
+
+      // Exactly one device was created in the database
+      const devices = await prisma.kioskDevice.findMany({
+        where: {
+          name: {
+            in: ['Kiosk-Concurrency-Device-1', 'Kiosk-Concurrency-Device-2'],
+          },
+        },
+      });
+      expect(devices.length).toBe(1);
+
+      // Exactly one session was created for that device
+      const sessions = await prisma.kioskSession.findMany({
+        where: { deviceId: devices[0].id },
+      });
+      expect(sessions.length).toBe(1);
+
+      // Setup code is marked as used
+      const codeRecord = await prisma.kioskSetupCode.findUnique({
+        where: { id: createdCode!.id },
+      });
+      expect(codeRecord?.usedAt).not.toBeNull();
+    } finally {
+      // Scoped fixture cleanup
+      const devices = await prisma.kioskDevice.findMany({
+        where: {
+          name: {
+            in: ['Kiosk-Concurrency-Device-1', 'Kiosk-Concurrency-Device-2'],
+          },
+        },
+        select: { id: true },
+      });
+      const dIds = devices.map((d) => d.id);
+      if (dIds.length > 0) {
+        await prisma.kioskSession.deleteMany({
+          where: { deviceId: { in: dIds } },
+        });
+        await prisma.kioskDevice.deleteMany({
+          where: { id: { in: dIds } },
+        });
+      }
+      if (createdCode?.id) {
+        await prisma.kioskSetupCode.deleteMany({
+          where: { id: createdCode.id },
+        });
+      }
+    }
   });
 });

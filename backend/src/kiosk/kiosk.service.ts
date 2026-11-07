@@ -62,7 +62,7 @@ export class KioskService {
   // --- ADMIN DOMAIN ---
 
   async generateSetupCode(): Promise<string> {
-    const code = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digit
+    const code = crypto.randomInt(100000, 1000000).toString(); // 6 digit CSPRNG
     const codeHash = await argon2.hash(code);
 
     // Expire in 15 mins
@@ -136,13 +136,22 @@ export class KioskService {
     }
 
     return await this.prisma.$transaction(async (tx) => {
-      // Mark code as used
-      await tx.kioskSetupCode.update({
-        where: { id: matchedCodeId },
-        data: { usedAt: new Date() },
+      const now = new Date();
+      // Atomic conditional update: consume setup code only if currently unused and unexpired
+      const consumeResult = await tx.kioskSetupCode.updateMany({
+        where: {
+          id: matchedCodeId,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
       });
 
-      // Create device
+      if (consumeResult.count !== 1) {
+        throw new UnauthorizedException('Invalid or expired setup code');
+      }
+
+      // Create device only after successful atomic consumption
       const device = await tx.kioskDevice.create({
         data: { name: deviceName },
       });
