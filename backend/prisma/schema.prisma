@@ -1,0 +1,383 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+}
+
+enum KioskDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+
+enum DayOfWeek {
+  SUNDAY
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+}
+
+model AdminUser {
+  id                  String    @id @default(uuid()) @db.Uuid
+  email               String    @unique
+  googleSubjectId     String?   @unique
+  passwordHash        String?
+  role                Role      @default(ADMIN)
+  isActive            Boolean   @default(true)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  sessions            Session[]
+}
+
+model Session {
+  id          String    @id @default(uuid()) @db.Uuid
+  adminUserId String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  lastSeenAt  DateTime?
+  revokedAt   DateTime?
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model BusinessSettings {
+  id                         String         @id @default(uuid()) @db.Uuid
+  businessName               String
+  phone                      String?
+  email                      String?
+  websiteUrl                 String?
+  addressLine1               String?
+  addressLine2               String?
+  city                       String?
+  state                      String?
+  postalCode                 String?
+  country                    String?
+  timezone                   String
+  totalCapacity              Int            @default(5)
+  minAdvanceBookingMinutes   Int            @default(120)
+  maxAdvanceBookingDays      Int            @default(30)
+  globalServiceBufferMinutes Int            @default(10)
+  isSingleton                Boolean        @unique @default(true)
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+  businessHours              BusinessHour[]
+}
+
+model BusinessHour {
+  id                 String    @id @default(uuid()) @db.Uuid
+  businessSettingsId String    @db.Uuid
+  dayOfWeek          DayOfWeek
+  isClosed           Boolean   @default(false)
+  openTime           String?
+  closeTime          String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  businessSettings BusinessSettings @relation(fields: [businessSettingsId], references: [id], onDelete: Cascade)
+
+  @@unique([businessSettingsId, dayOfWeek])
+}
+
+model ServiceCategory {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @unique
+  isActive   Boolean   @default(true)
+  orderIndex Int       @default(0)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  services   Service[]
+}
+
+enum PriceType {
+  FIXED
+  STARTING_AT
+  VARIES
+}
+
+model Service {
+  id              String    @id @default(uuid()) @db.Uuid
+  categoryId      String    @db.Uuid
+  name            String
+  description     String?
+  price           Decimal   @db.Decimal(10, 2)
+  cardPrice       Decimal?  @db.Decimal(10, 2)
+  priceType       PriceType @default(FIXED)
+  durationMinutes Int?
+  variantName     String?
+  isActive        Boolean   @default(true)
+  orderIndex      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  category       ServiceCategory           @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  guestServices  AppointmentGuestService[]
+
+  @@unique([categoryId, name, variantName])
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum AppointmentSource {
+  ONLINE
+  WALK_IN
+}
+
+model Customer {
+  id              String   @id @default(uuid()) @db.Uuid
+  firstName       String?
+  lastName        String?
+  normalizedPhone String   @unique
+  email           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  appointments Appointment[]
+  rewardClaims CheckinRewardClaim[]
+  agreements   PolicyAgreement[]
+
+  @@index([normalizedPhone])
+}
+
+model Appointment {
+  id             String            @id @default(uuid()) @db.Uuid
+  idempotencyKey String            @unique
+  payloadHash    String?
+  customerName   String
+  customerPhone  String
+  notes          String?
+  partySize      Int               @default(1)
+  startAt        DateTime
+  endAt          DateTime
+  status         AppointmentStatus @default(PENDING)
+  source         AppointmentSource @default(ONLINE)
+  checkedInAt    DateTime?
+  checkInBusinessDate String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  customerId     String?           @db.Uuid
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  guests         AppointmentGuest[]
+  agreements     PolicyAgreement[]
+
+  @@index([startAt, endAt])
+  @@index([status])
+  @@unique([customerId, checkInBusinessDate])
+}
+
+enum PolicyType {
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY_NOTICE
+}
+
+enum AgreementSource {
+  ONLINE_BOOKING
+  KIOSK_WALKIN
+  KIOSK_ONLINE
+}
+
+model PolicyAgreement {
+  id            String          @id @default(uuid()) @db.Uuid
+  policyType    PolicyType      @default(TERMS_OF_SERVICE)
+  policyVersion String
+  policyHash    String
+  source        AgreementSource
+  customerId    String          @db.Uuid
+  appointmentId String?         @db.Uuid
+  ipAddress     String?
+  userAgent     String?
+  kioskDeviceId String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+  retainUntil   DateTime
+
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([appointmentId])
+  @@index([policyVersion])
+  @@index([retainUntil])
+  @@index([createdAt])
+}
+
+model AppointmentGuest {
+  id            String   @id @default(uuid()) @db.Uuid
+  appointmentId String   @db.Uuid
+  guestIndex    Int
+  totalDuration Int
+  totalPrice    Decimal  @db.Decimal(10, 2)
+  startAt       DateTime
+  endAt         DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  appointment   Appointment               @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  services      AppointmentGuestService[]
+
+  @@unique([appointmentId, guestIndex])
+  @@index([startAt, endAt])
+}
+
+model AppointmentGuestService {
+  id                  String   @id @default(uuid()) @db.Uuid
+  appointmentGuestId  String   @db.Uuid
+  serviceId           String?  @db.Uuid
+  orderIndex          Int
+  serviceNameSnapshot String
+  priceSnapshot       Decimal  @db.Decimal(10, 2)
+  durationSnapshot    Int
+
+  service             Service?         @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  appointmentGuest    AppointmentGuest @relation(fields: [appointmentGuestId], references: [id], onDelete: Cascade)
+}
+
+enum MediaUsage {
+  HERO
+  GALLERY
+  ABOUT
+}
+
+model MediaAsset {
+  id               String     @id @default(uuid()) @db.Uuid
+  filename         String     @unique
+  originalFilename String
+  mimeType         String
+  size             Int
+  width            Int
+  height           Int
+  altText          String?
+  isActive         Boolean    @default(true)
+  isFeatured       Boolean    @default(false)
+  sortOrder        Int        @default(0)
+  usage            MediaUsage
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([usage])
+  @@index([isActive])
+}
+
+model KioskDevice {
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String
+  status      KioskDeviceStatus @default(ACTIVE)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+
+  sessions    KioskSession[]
+}
+
+model KioskSession {
+  id          String       @id @default(uuid()) @db.Uuid
+  deviceId    String       @db.Uuid
+  tokenHash   String       @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  device      KioskDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model KioskSetupCode {
+  id          String    @id @default(uuid()) @db.Uuid
+  codeHash    String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([codeHash])
+}
+
+enum EventRewardType {
+  FIXED_AMOUNT
+  PERCENTAGE
+  FREE_ITEM
+  CUSTOM
+}
+
+enum EventTriggerType {
+  VISIT_COUNT
+  FIRST_VISIT
+  EVERY_VISIT
+}
+
+model CheckinEvent {
+  id            String           @id @default(uuid()) @db.Uuid
+  name          String
+  description   String?
+  triggerType   EventTriggerType @default(VISIT_COUNT)
+  targetVisits  Int              @default(5)
+  rewardType    EventRewardType  @default(FIXED_AMOUNT)
+  rewardValue   Decimal          @default(10) @db.Decimal(10, 2)
+  rewardTitle   String
+  customMessage String?
+  isActive      Boolean          @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  claims        CheckinRewardClaim[]
+
+  @@index([isActive])
+}
+
+model CheckinRewardClaim {
+  id                String       @id @default(uuid()) @db.Uuid
+  eventId           String       @db.Uuid
+  customerId        String       @db.Uuid
+  customerPhone     String
+  customerName      String
+  claimCode         String       @unique
+  rewardSummary     String
+  visitsCompleted   Int
+  isRedeemed        Boolean      @default(false)
+  redeemedAt        DateTime?
+  redeemedByAdminId String?      @db.Uuid
+  appointmentId     String?      @db.Uuid
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  event             CheckinEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  customer          Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerPhone])
+  @@index([isRedeemed])
+  @@index([createdAt])
+}
+

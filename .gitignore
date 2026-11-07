@@ -1,0 +1,38 @@
+.env
+.env.local
+.env.test
+node_modules/
+dist/
+build/
+.next/
+coverage/
+*.log
+.vscode/
+.DS_Store
+
+# IDEs and local artifacts
+.idea/
+*.tmp
+*.bak
+*.sql
+!backend/prisma/migrations/**/migration.sql
+!docs/migration-examples/*.sql
+/frontend/next-env.d.ts
+
+# App uploads
+uploads/
+
+# Script outputs
+scripts/backup/*.json
+!scripts/backup/package.json
+!scripts/backup/package-lock.json
+tracked-files.txt
+.deploy-history/
+.deploy-state/
+
+# Allow env example
+!.env.example
+# Temporary backup drill fixtures and database dumps (Phase C.3.13)
+scripts/backup/temp/current_schema_fixture/
+scripts/backup/temp/e2e_drill_*/
+scripts/backup/temp/restore_drill/

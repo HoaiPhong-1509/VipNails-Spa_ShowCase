@@ -1,0 +1,45 @@
+# ==============================================================================
+# VIP NAILS & SPA — SHOWCASE ISOLATED TEST DATABASE COMPOSE
+# ==============================================================================
+# This Compose file runs a single isolated PostgreSQL 16 container for running
+# local E2E and integration tests against the canonical test database 'vipnails_test'.
+#
+# IMPORTANT: Always specify the canonical project name 'vipnails-showcase-phase6b'
+# across all lifecycle operations to enforce strict namespace isolation:
+#
+#   Start service:
+#     docker compose --project-name vipnails-showcase-phase6b -f infrastructure/docker-compose.example.yml up -d postgres
+#
+#   Check container status:
+#     docker compose --project-name vipnails-showcase-phase6b -f infrastructure/docker-compose.example.yml ps
+#
+#   View container logs:
+#     docker compose --project-name vipnails-showcase-phase6b -f infrastructure/docker-compose.example.yml logs postgres
+#
+#   Stop service (preserving volume):
+#     docker compose --project-name vipnails-showcase-phase6b -f infrastructure/docker-compose.example.yml stop postgres
+#
+#   Inspect project status in Compose inventory (use --all for stopped projects and --filter):
+#     docker compose ls --all --filter "name=^vipnails-showcase-phase6b$"
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: vipnails_test
+    volumes:
+      - showcase_test_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  showcase_test_pgdata:

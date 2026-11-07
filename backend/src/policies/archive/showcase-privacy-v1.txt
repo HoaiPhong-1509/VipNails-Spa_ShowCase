@@ -1,0 +1,31 @@
+VIP Nails & Spa — Privacy Policy
+Version: showcase-privacy-v1
+Jurisdiction: Metropolis, New York, USA
+Effective Date: November 01, 2026
+
+[PORTFOLIO CODE EXAMPLE — NOT AN ACTUAL BUSINESS POLICY — NOT LEGAL ADVICE]
+
+1. Introduction & Business Identity
+Welcome to VIP Nails & Spa ("we," "us," or "our"). This Privacy Policy explains how personal information is handled when visiting our portfolio demonstration website, scheduling nail and spa reservations, or checking in via our in-salon kiosk.
+
+VIP Nails & Spa
+123 Main Street
+Metropolis, New York 10001, USA
+Telephone: (555) 010-0199
+Email: legal@example.com
+
+2. Information We Collect
+We collect only the categories of personal information necessary to demonstrate salon appointment workflows and administrative operations:
+- Contact Information: Name and telephone number (normalized to E.164 format) for booking identification.
+- Appointment Records: Selected services, appointment date and time, party size, and price snapshots.
+- Kiosk Check-In: Check-in timestamp and demonstration loyalty event progress.
+- Administrator Data: Internal email address and role-based permissions (Super Admin, Admin, Manager).
+
+3. Information We Do NOT Collect
+To protect privacy, this demonstration system:
+- Does NOT collect or store credit card numbers, payment accounts, or financial data.
+- Does NOT collect government-issued IDs or Social Security numbers.
+- Does NOT use third-party advertising tracking pixels.
+
+4. Single Sign-On (SSO)
+When an administrator authenticates via Google Single Sign-On, the system verifies identity using Google's OAuth 2.0 service and stores the stable subject identifier to establish an authorized administrative session.

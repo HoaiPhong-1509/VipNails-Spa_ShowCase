@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #FFF5F7;
+  --color-surface: #FFFFFF;
+  --color-surface-pink: #FCF0F2;
+  --color-primary: #8C2E4B;
+  --color-primary-hover: #73233C;
+  --color-secondary: #78716C;
+  --color-accent: #8C2E4B;
+  --color-accent-hover: #73233C;
+  --color-on-accent: #FFFFFF;
+  --color-foreground: #1C1917;
+  --color-muted: #7A7274;
+  --color-default: #F8E1E6;
+  --color-border-pink: #F8E1E6;
+  --color-success: #15803D;
+  --color-error: #B91C1C;
+  --color-focus: #8C2E4B;
+  
+  /* Material 3 Tonal Containers */
+  --color-m3-surface: #FFFFFF;
+  --color-m3-surface-container-low: #FDF4F6;
+  --color-m3-surface-container: #F8EAEF;
+  --color-m3-surface-container-high: #F2DEE4;
+  --color-m3-surface-container-highest: #E8CED6;
+  --color-m3-primary-container: #FCE8EE;
+  --color-m3-on-primary-container: #5C152B;
+
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-cormorant);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes circleSweep1s {
+  0% {
+    stroke-dashoffset: 113.1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-circle-sweep {
+  animation: circleSweep1s 1000ms linear forwards;
+}
+

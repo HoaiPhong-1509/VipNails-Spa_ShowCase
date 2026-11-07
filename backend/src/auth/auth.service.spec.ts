@@ -1,0 +1,388 @@
+/* eslint-disable @typescript-eslint/unbound-method */
+import { Test, TestingModule } from '@nestjs/testing';
+import { AuthService } from './auth.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { UnauthorizedException } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import * as argon2 from 'argon2';
+import * as crypto from 'crypto';
+
+jest.mock('argon2');
+
+describe('AuthService', () => {
+  let service: AuthService;
+  let prisma: PrismaService;
+  const originalEnv = process.env;
+
+  beforeEach(async () => {
+    process.env = { ...originalEnv };
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: PrismaService,
+          useValue: {
+            adminUser: {
+              findUnique: jest.fn(),
+              update: jest.fn().mockResolvedValue({
+                id: 'test',
+                email: 'test@example.com',
+                isActive: true,
+                passwordHash: 'hash',
+                role: Role.ADMIN,
+                failedLoginAttempts: 1,
+                lockedUntil: null,
+              }),
+            },
+            session: {
+              create: jest.fn().mockImplementation(({ data }) =>
+                Promise.resolve({
+                  id: 'session-id',
+                  ...data,
+                  createdAt: new Date(),
+                  updatedAt: new Date(),
+                }),
+              ),
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+              findUnique: jest.fn(),
+            },
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+    prisma = module.get<PrismaService>(PrismaService);
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    jest.clearAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('issueSession', () => {
+    it('should generate a 32-byte hex token, hash with SHA-256, and store in DB', async () => {
+      const metadata = {
+        ipAddress: '192.168.1.100',
+        userAgent: 'Mozilla/5.0 TestBrowser',
+      };
+
+      const result = await service.issueSession('admin-1', metadata);
+
+      expect(result.sessionToken).toBeDefined();
+      expect(result.sessionToken).toHaveLength(64); // 32 bytes in hex = 64 chars
+      expect(result.expiresAt).toBeInstanceOf(Date);
+
+      const expectedHash = crypto
+        .createHash('sha256')
+        .update(result.sessionToken)
+        .digest('hex');
+
+      expect(prisma.session.create).toHaveBeenCalledTimes(1);
+      expect(prisma.session.create).toHaveBeenCalledWith({
+        data: {
+          adminUserId: 'admin-1',
+          tokenHash: expectedHash,
+          expiresAt: expect.any(Date) as unknown as Date,
+          ipAddress: '192.168.1.100',
+          userAgent: 'Mozilla/5.0 TestBrowser',
+        },
+      });
+
+      // Verify raw token is NEVER stored directly as tokenHash
+      expect(result.sessionToken).not.toEqual(expectedHash);
+    });
+
+    it('should handle optional metadata being omitted', async () => {
+      const result = await service.issueSession('admin-2');
+
+      expect(result.sessionToken).toHaveLength(64);
+      expect(prisma.session.create).toHaveBeenCalledWith({
+        data: {
+          adminUserId: 'admin-2',
+          tokenHash: expect.any(String) as unknown as string,
+          expiresAt: expect.any(Date) as unknown as Date,
+          ipAddress: undefined,
+          userAgent: undefined,
+        },
+      });
+    });
+
+    it('should calculate expiry based on ADMIN_SESSION_TTL_DAYS', async () => {
+      process.env.ADMIN_SESSION_TTL_DAYS = '14';
+      const before = Date.now();
+      const result = await service.issueSession('admin-3');
+      const after = Date.now();
+
+      const expectedMinExpiry = before + 14 * 24 * 60 * 60 * 1000 - 1000;
+      const expectedMaxExpiry = after + 14 * 24 * 60 * 60 * 1000 + 1000;
+
+      expect(result.expiresAt.getTime()).toBeGreaterThanOrEqual(
+        expectedMinExpiry,
+      );
+      expect(result.expiresAt.getTime()).toBeLessThanOrEqual(expectedMaxExpiry);
+    });
+
+    it('should default to 7 days if ADMIN_SESSION_TTL_DAYS is invalid or unset', async () => {
+      process.env.ADMIN_SESSION_TTL_DAYS = 'invalid-number';
+      const before = Date.now();
+      const result = await service.issueSession('admin-4');
+      const after = Date.now();
+
+      const expectedMinExpiry = before + 7 * 24 * 60 * 60 * 1000 - 1000;
+      const expectedMaxExpiry = after + 7 * 24 * 60 * 60 * 1000 + 1000;
+
+      expect(result.expiresAt.getTime()).toBeGreaterThanOrEqual(
+        expectedMinExpiry,
+      );
+      expect(result.expiresAt.getTime()).toBeLessThanOrEqual(expectedMaxExpiry);
+    });
+
+    it('should safely bubble up database errors when session creation fails', async () => {
+      (prisma.session.create as jest.Mock).mockRejectedValue(
+        new Error('Database disk full'),
+      );
+
+      await expect(service.issueSession('admin-fail')).rejects.toThrow(
+        'Database disk full',
+      );
+    });
+  });
+
+  describe('login', () => {
+    it('should throw UnauthorizedException for unknown email', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.login({ email: 'x@x.com', password: '123' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException if admin has no passwordHash', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        email: 'sso@example.com',
+        isActive: true,
+        passwordHash: null,
+      });
+
+      await expect(
+        service.login({ email: 'sso@example.com', password: '123' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException if account is locked', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        email: 'locked@example.com',
+        isActive: true,
+        passwordHash: 'hash',
+        lockedUntil: new Date(Date.now() + 600000), // locked for 10 min
+      });
+
+      await expect(
+        service.login({ email: 'locked@example.com', password: '123' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should lock account after 5 failed attempts', async () => {
+      jest.spyOn(argon2, 'verify').mockResolvedValue(false as never);
+      const adminWithFailures = {
+        id: 'test',
+        email: 'test@example.com',
+        isActive: true,
+        passwordHash: 'hash',
+        role: Role.ADMIN,
+        failedLoginAttempts: 5,
+        lockedUntil: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        googleSubjectId: null,
+        lastLoginAt: null,
+      };
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue(
+        adminWithFailures,
+      );
+      jest
+        .spyOn(prisma.adminUser, 'update')
+        .mockResolvedValue(adminWithFailures);
+
+      await expect(
+        service.login({ email: 'test@example.com', password: 'wrong' }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(
+        (prisma.adminUser as unknown as { update: jest.Mock }).update,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            lockedUntil: expect.any(Date) as unknown as Date,
+          }) as unknown as object,
+        }),
+      );
+    });
+
+    it('should throw UnauthorizedException for invalid password', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        isActive: true,
+        passwordHash: 'hash',
+      });
+      (argon2.verify as jest.Mock).mockResolvedValue(false);
+      await expect(
+        service.login({ email: 'x@x.com', password: '123' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException if account inactive', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        isActive: false,
+        passwordHash: 'hash',
+      });
+      await expect(
+        service.login({ email: 'x@x.com', password: '123' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should return session and safe user on success with metadata passed through', async () => {
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: 'user-1',
+        email: 'admin@vipnails.com',
+        role: Role.SUPER_ADMIN,
+        isActive: true,
+        passwordHash: 'hash',
+      });
+      (argon2.verify as jest.Mock).mockResolvedValue(true);
+
+      const metadata = {
+        ipAddress: '10.0.0.1',
+        userAgent: 'AdminPanel/1.0',
+      };
+
+      const res = await service.login(
+        { email: 'admin@vipnails.com', password: 'validPassword' },
+        metadata,
+      );
+
+      expect(res.user.id).toBe('user-1');
+      expect(res.user.email).toBe('admin@vipnails.com');
+      expect(res.user.role).toBe('SUPER_ADMIN');
+      expect(res.sessionToken).toHaveLength(64);
+      expect(res.expiresAt).toBeInstanceOf(Date);
+
+      // Verify passwordHash is never leaked in the returned user object
+      expect(
+        (res.user as unknown as Record<string, unknown>).passwordHash,
+      ).toBeUndefined();
+
+      // Verify adminUser update resets lockout and updates lastLoginAt
+      expect(prisma.adminUser.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: expect.any(Date) as unknown as Date,
+        },
+      });
+
+      // Verify session was created with hashed token and metadata
+      const expectedHash = crypto
+        .createHash('sha256')
+        .update(res.sessionToken)
+        .digest('hex');
+
+      expect(prisma.session.create).toHaveBeenCalledWith({
+        data: {
+          adminUserId: 'user-1',
+          tokenHash: expectedHash,
+          expiresAt: expect.any(Date) as unknown as Date,
+          ipAddress: '10.0.0.1',
+          userAgent: 'AdminPanel/1.0',
+        },
+      });
+    });
+  });
+
+  describe('logout', () => {
+    it('should soft-revoke session by setting revokedAt for matching token hash', async () => {
+      const rawToken = 'my-test-token-12345';
+      const expectedHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
+      await service.logout(rawToken);
+
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        where: { tokenHash: expectedHash, revokedAt: null },
+        data: { revokedAt: expect.any(Date) as unknown as Date },
+      });
+    });
+
+    it('should do nothing if token is empty', async () => {
+      await service.logout('');
+      expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('validateSession', () => {
+    it('should return null if session token is empty string', async () => {
+      const res = await service.validateSession('');
+      expect(res).toBeNull();
+      expect(prisma.session.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('should return null if session not found', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue(null);
+      const res = await service.validateSession('token');
+      expect(res).toBeNull();
+    });
+
+    it('should return null if session expired', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        expiresAt: new Date(Date.now() - 10000),
+        adminUser: { isActive: true },
+      });
+      const res = await service.validateSession('token');
+      expect(res).toBeNull();
+    });
+
+    it('should return null if session revoked', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        expiresAt: new Date(Date.now() + 10000),
+        revokedAt: new Date(),
+        adminUser: { isActive: true },
+      });
+      const res = await service.validateSession('token');
+      expect(res).toBeNull();
+    });
+
+    it('should return null if admin user is inactive', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        expiresAt: new Date(Date.now() + 10000),
+        revokedAt: null,
+        adminUser: { isActive: false },
+      });
+      const res = await service.validateSession('token');
+      expect(res).toBeNull();
+    });
+
+    it('should return safe user if session valid', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        expiresAt: new Date(Date.now() + 10000),
+        adminUser: {
+          id: '1',
+          email: 'x@x.com',
+          role: Role.ADMIN,
+          isActive: true,
+        },
+      });
+      const res = await service.validateSession('token');
+      expect(res).toEqual({ id: '1', email: 'x@x.com', role: Role.ADMIN });
+    });
+  });
+});
