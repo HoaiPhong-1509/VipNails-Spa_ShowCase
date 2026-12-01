@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check } from 'lucide-react';
 
 type Service = {
   id: string;
@@ -20,55 +21,47 @@ export function ServiceCard({ service, isSelected, onToggle }: ServiceCardProps)
       onClick={onToggle}
       aria-pressed={isSelected}
       type="button"
-      className={`
-        w-full flex flex-col justify-between p-3 sm:p-4 rounded-2xl transition-all text-left group
-        min-h-[105px] sm:min-h-0 sm:flex-row sm:items-start active:scale-[0.99]
-        ${isSelected 
-          ? 'bg-m3-primary-container' 
-          : 'bg-m3-surface-container-low hover:bg-m3-surface-container'}
-      `}
+      className={`w-full flex items-start justify-between gap-3 py-2.5 px-3 rounded-md text-left transition-colors cursor-pointer group ${
+        isSelected
+          ? 'bg-[#F5EFE6] text-[#261C19]'
+          : 'bg-transparent hover:bg-[#F5F0E8]/70 text-[#261C19]'
+      }`}
     >
-      <div className="flex-1 w-full sm:pr-4 min-w-0">
-        <div className="flex items-start justify-between gap-1 mb-1">
-          <h4 className={`text-xs sm:text-base font-semibold leading-tight line-clamp-2 ${isSelected ? 'text-primary font-bold' : 'text-foreground group-hover:text-primary'} transition-colors`}>
-            {service.name}
-          </h4>
-          {/* Action icon for mobile (placed top right) */}
-          <div className={`
-            sm:hidden flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all ml-1
-            ${isSelected ? 'bg-primary text-white' : 'bg-white text-muted group-hover:bg-white group-hover:text-primary'}
-          `}>
-            {isSelected ? '✓' : '+'}
-          </div>
-        </div>
+      <div className="flex items-start gap-3 min-w-0 flex-1">
+        {/* Crisp checkbox indicator */}
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 w-4 h-4 rounded-[4px] border flex items-center justify-center flex-shrink-0 transition-colors ${
+            isSelected
+              ? 'bg-[#261C19] border-[#261C19] text-white'
+              : 'bg-white border-[#D0C6B9] group-hover:border-[#382A25]'
+          }`}
+        >
+          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+        </span>
 
-        {service.variantName && (
-          <div className="mb-1.5">
-            <span className={`inline-flex items-center text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
-              isSelected 
-                ? 'bg-primary text-white' 
-                : 'bg-white text-primary'
-            }`}>
-              {service.variantName}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 flex-wrap leading-snug">
+            <span className={`text-sm ${isSelected ? 'font-semibold text-[#261C19]' : 'font-medium text-[#261C19]'}`}>
+              {service.name}
             </span>
+            {service.variantName && (
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#EFE8DE] text-[#786C65]">
+                {service.variantName}
+              </span>
+            )}
           </div>
-        )}
-
-        <div className="flex items-center text-xs sm:text-sm mt-auto pt-1 sm:mt-1.5 sm:pt-0">
-          <span className="font-bold text-primary mr-1.5 sm:mr-2">${service.price}</span>
           {service.durationMinutes ? (
-            <span className="text-muted text-[10px] sm:text-xs">&bull; {service.durationMinutes} min</span>
+            <div className="text-xs text-[#786C65] mt-0.5">
+              {service.durationMinutes} min
+            </div>
           ) : null}
         </div>
       </div>
 
-      {/* Action icon for desktop */}
-      <div className={`
-        hidden sm:flex flex-shrink-0 w-7 h-7 rounded-full items-center justify-center text-xs font-bold transition-all mt-0.5
-        ${isSelected ? 'bg-primary text-white' : 'bg-white text-muted group-hover:text-primary'}
-      `}>
-        {isSelected ? '✓' : '+'}
-      </div>
+      <span className="text-sm font-semibold text-[#261C19] whitespace-nowrap tabular-nums pt-0.5 flex-shrink-0">
+        ${service.price}
+      </span>
     </button>
   );
 }

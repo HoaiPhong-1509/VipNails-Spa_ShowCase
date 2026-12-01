@@ -62,6 +62,50 @@ flowchart TD
     end
 ```
 
+### Supporting domains
+
+The diagram above highlights the booking-critical path. The same NestJS
+application also hosts these cohesive modules:
+
+| Module | Responsibility |
+| --- | --- |
+| `admin-users` | SUPER_ADMIN-only lifecycle, protected root accounts, role/security events |
+| `media` | Validated image uploads, free-space guards, concurrency-safe storage |
+| `monitoring` | Health checks, backup status, worker telemetry, retention controls |
+| `notifications` | Transactional outbox, notification fan-out, SSE + Web Push + SMTP escalation |
+| `operational-events` | SSE connection registry and realtime admin activity stream |
+| `public` | Read-only endpoints for marketing content and public service data |
+| `policies` | Versioned legal archive, SHA-256 integrity checks, consent evidence |
+
+### Notification delivery pipeline
+
+Domain services append events to a transactional outbox inside the same database
+transaction as the business change. A leased worker then fans each event out to
+eligible recipients based on category subscriptions:
+
+```mermaid
+flowchart LR
+    Domain["Domain service<br/>(appointment, security, system alert)"]
+    Outbox[("NotificationOutbox")]
+    Worker["Outbox worker<br/>(lease + retry)"]
+    Prefs["Recipient preferences<br/>& category routing"]
+    SSE["SSE stream<br/>(in-app)"]
+    Push["Web Push worker<br/>(VAPID)"]
+    Mail["SMTP escalation<br/>(optional)"]
+    Retention["Retention sweeps<br/>(configurable)"]
+
+    Domain -->|same tx| Outbox
+    Outbox --> Worker
+    Worker --> Prefs
+    Prefs --> SSE
+    Prefs --> Push
+    Prefs --> Mail
+    Outbox --> Retention
+```
+
+This guarantees that a browser refresh or transient delivery failure never loses a
+notification, while keeping the booking transaction fast.
+
 ---
 
 ## 3. High-Concurrency Multi-Guest Booking Flow

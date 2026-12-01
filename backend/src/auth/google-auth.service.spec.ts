@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { GoogleAuthService } from './google-auth.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -285,7 +284,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'google-sub-123',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
           name: 'Jane Doe',
         }),
@@ -299,7 +298,7 @@ describe('GoogleAuthService', () => {
         audience: 'test-client-id.apps.googleusercontent.com',
       });
       expect(payload.sub).toBe('google-sub-123');
-      expect(payload.email).toBe('admin@vipnails.com');
+      expect(payload.email).toBe('admin@example.com');
       expect(payload.email_verified).toBe(true);
     });
 
@@ -335,7 +334,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: '123',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: false,
         }),
       } as never);
@@ -353,7 +352,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: '',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
@@ -371,7 +370,7 @@ describe('GoogleAuthService', () => {
         getPayload: () => ({
           iss: 'https://attacker-issuer.com',
           sub: '123',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
@@ -390,7 +389,7 @@ describe('GoogleAuthService', () => {
           iss: 'https://accounts.google.com',
           aud: 'different-client-id.apps.googleusercontent.com',
           sub: '123',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
@@ -410,7 +409,7 @@ describe('GoogleAuthService', () => {
           aud: 'test-client-id.apps.googleusercontent.com',
           exp: Math.floor(Date.now() / 1000) - 300,
           sub: '123',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
@@ -432,14 +431,14 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'google-sub-already-linked',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
 
       const existingAdmin = {
         id: 'admin-1',
-        email: 'admin@vipnails.com',
+        email: 'admin@example.com',
         googleSubjectId: 'google-sub-already-linked',
         role: Role.ADMIN,
         isActive: true,
@@ -482,7 +481,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'new-google-sub-999',
-          email: 'NEW.ADMIN@VIPNAILS.COM ', // test normalization
+          email: 'NEW.ADMIN@EXAMPLE.COM ', // test normalization
           email_verified: true,
         }),
       } as never);
@@ -493,7 +492,7 @@ describe('GoogleAuthService', () => {
         // 2. Second lookup by normalized email: found pre-provisioned admin
         .mockResolvedValueOnce({
           id: 'admin-pre-provisioned',
-          email: 'new.admin@vipnails.com',
+          email: 'new.admin@example.com',
           googleSubjectId: null,
           role: Role.ADMIN,
           isActive: true,
@@ -513,7 +512,7 @@ describe('GoogleAuthService', () => {
         where: { googleSubjectId: 'new-google-sub-999' },
       });
       expect(prisma.adminUser.findUnique).toHaveBeenNthCalledWith(2, {
-        where: { email: 'new.admin@vipnails.com' },
+        where: { email: 'new.admin@example.com' },
       });
 
       expect(prisma.adminUser.updateMany).toHaveBeenCalledWith({
@@ -550,7 +549,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'google-sub-nhp',
-          email: 'nhp299@gmail.com',
+          email: 'owner@example.com',
           email_verified: true,
         }),
       } as never);
@@ -561,10 +560,10 @@ describe('GoogleAuthService', () => {
         }: {
           where: { googleSubjectId?: string; email?: string };
         }) => {
-          if (where.email === 'admin@vipnails.com') {
+          if (where.email === 'admin@example.com') {
             return Promise.resolve({
               id: 'local-super-admin-id',
-              email: 'admin@vipnails.com',
+              email: 'admin@example.com',
               role: Role.SUPER_ADMIN,
               isActive: true,
               googleSubjectId: null,
@@ -587,7 +586,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'attacker-google-sub',
-          email: 'victim@vipnails.com',
+          email: 'victim@example.com',
           email_verified: true,
         }),
       } as never);
@@ -598,7 +597,7 @@ describe('GoogleAuthService', () => {
         // Found by email, but already linked to a legitimate sub!
         .mockResolvedValueOnce({
           id: 'victim-id',
-          email: 'victim@vipnails.com',
+          email: 'victim@example.com',
           googleSubjectId: 'legitimate-sub-111',
           isActive: true,
         });
@@ -615,14 +614,14 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'sub-inactive',
-          email: 'disabled@vipnails.com',
+          email: 'disabled@example.com',
           email_verified: true,
         }),
       } as never);
 
       (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
         id: 'disabled-user',
-        email: 'disabled@vipnails.com',
+        email: 'disabled@example.com',
         googleSubjectId: 'sub-inactive',
         isActive: false, // Inactive!
       });
@@ -642,14 +641,14 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'sub-locked',
-          email: 'locked@vipnails.com',
+          email: 'locked@example.com',
           email_verified: true,
         }),
       } as never);
 
       (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
         id: 'locked-user',
-        email: 'locked@vipnails.com',
+        email: 'locked@example.com',
         googleSubjectId: 'sub-locked',
         isActive: true,
         lockedUntil: new Date(Date.now() + 10 * 60 * 1000), // locked for 10m
@@ -669,7 +668,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'race-sub',
-          email: 'race@vipnails.com',
+          email: 'race@example.com',
           email_verified: true,
         }),
       } as never);
@@ -678,7 +677,7 @@ describe('GoogleAuthService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           id: 'race-id',
-          email: 'race@vipnails.com',
+          email: 'race@example.com',
           googleSubjectId: null,
           isActive: true,
         });
@@ -699,7 +698,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'race-sub',
-          email: 'race@vipnails.com',
+          email: 'race@example.com',
           email_verified: true,
         }),
       } as never);
@@ -708,7 +707,7 @@ describe('GoogleAuthService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           id: 'race-id',
-          email: 'race@vipnails.com',
+          email: 'race@example.com',
           googleSubjectId: null,
           isActive: true,
         });
@@ -730,14 +729,14 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'sub-ok',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: true,
         }),
       } as never);
 
       (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
         id: 'admin-1',
-        email: 'admin@vipnails.com',
+        email: 'admin@example.com',
         googleSubjectId: 'sub-ok',
         isActive: true,
         lockedUntil: null,
@@ -760,7 +759,7 @@ describe('GoogleAuthService', () => {
       mockOAuthClient.verifyIdToken.mockResolvedValue({
         getPayload: () => ({
           sub: 'sub-unverified',
-          email: 'admin@vipnails.com',
+          email: 'admin@example.com',
           email_verified: false,
         }),
       } as never);

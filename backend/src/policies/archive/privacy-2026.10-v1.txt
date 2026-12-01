@@ -1,0 +1,145 @@
+VIP Nails & Spa — Privacy Policy
+Version: privacy-2026.10-v1
+Jurisdiction: Metropolis, New York, USA
+Effective Date: October 22, 2026
+Last Updated: October 22, 2026
+
+1. Introduction & Business Identity
+Welcome to VIP Nails & Spa ("we," "us," or "our"). We operate a local nail salon and spa facility located at:
+
+VIP Nails & Spa
+123 Main Street
+Metropolis, New York 10001, USA
+Telephone: (555) 010-0199
+Email: hello@example.com
+
+This Privacy Policy explains how we collect, use, disclose, and protect personal information when you visit our website, schedule nail and spa reservations through our online booking system, or check in via our in-salon customer kiosk.
+
+We are committed to handling your personal information with respect and transparency in accordance with applicable United States federal and New York state laws.
+
+2. Information We Collect
+We collect only the categories of personal information necessary to deliver salon appointments, administer customer check-ins, and maintain the security of our platform. We distinguish customer data from salon staff and administrative data.
+
+A. Customer Information:
+- Contact Identification: Full name (first name and last name) and telephone number. Your telephone number is converted to standard format (E.164) and serves as your customer record key. An optional email address may be provided upon request.
+- Appointment & Service Data: When booking online, we record the services selected (manicures, pedicures, nail enhancements), scheduled date and time, party size (number of guests), estimated duration, price snapshots, and any appointment notes or nail design preferences you choose to submit.
+- In-Salon Kiosk Check-In & Loyalty Data: When checking in at our in-store tablet kiosk using your phone number, our system records your check-in timestamp, salon visit count, and any promotional reward vouchers or reward claim codes unlocked through salon appreciation events.
+- Appointment Lifecycle Records: Status transitions associated with your appointment (e.g., Pending, Confirmed, Checked-In, Completed, Cancelled, or No-Show).
+
+B. Administrator & Staff Information (Internal Only):
+- Staff Identification: Email address, administrator role (Super Admin, Admin, Manager), account status (active/locked), and Argon2id password hash for emergency local access.
+- Google SSO Account Identifier: If a salon administrator uses Google Single Sign-On, we store their stable Google Subject ID (googleSubjectId / `sub`) to link their authorized profile.
+- Security Logs & Audit Data: IP addresses, User-Agent strings, login timestamps, and cryptographic session token hashes (`Session` table) are logged solely to detect unauthorized access attempts and maintain system security.
+
+C. Information We Do NOT Collect:
+To protect your privacy and reduce data exposure, our website and online booking system:
+- Do NOT collect or store payment card numbers, CVVs, or bank account information online through our website.
+- Do NOT collect Social Security numbers, driver's license numbers, or government-issued IDs.
+- Do NOT use third-party advertising tracking pixels (such as Facebook/Meta Pixel, TikTok Pixel, or Google Ads Remarketing tags).
+- Do NOT engage in automated credit scoring or biometric profiling.
+
+3. How We Use Your Information
+We process the personal information we collect for specific, limited operational purposes:
+- Service Delivery: To schedule, reserve, adjust, and fulfill your nail care and spa appointments.
+- Salon Operations: To manage daily specialist staffing, salon capacity, and walk-in queue management via our in-store kiosk.
+- Loyalty & Event Rewards: To calculate customer visit counts and honor promotional vouchers or rewards redeemed at checkout.
+- Customer Service: To respond to your direct inquiries submitted by phone, email, or in person.
+- System Security & Fraud Prevention: To enforce rate limits, detect brute-force attacks, protect staff authentication, and maintain server reliability.
+- Operational & Legal Compliance: To retain records as reasonably necessary for business operations, resolving disputes, or addressing applicable legal obligations.
+
+4. Google Single Sign-On (SSO) Disclosures
+VIP Nails & Spa offers Google Single Sign-On exclusively for authorized salon administrators and staff to sign into the administrative dashboard. Customers booking appointments or checking in are never prompted to sign in with Google.
+
+Technical Scope and Google Data Processing:
+- Requested Scopes: Our application requests only the standard, non-sensitive OpenID Connect scopes: openid, email, and profile.
+- Data Received: When an authorized administrator authenticates with Google, Google returns an ID token containing the user's Google Subject ID (`sub`), verified email address, name, and profile picture URL.
+- Data Stored: We store only the administrator's email address and stable Google Subject ID (`sub`) to associate the Google identity with a pre-provisioned administrator account. We do not store Google passwords or avatar image binaries in our database.
+- No Access to Personal Google Content: Our application does not request, access, read, or process Google Drive files, Gmail messages, Google Contacts, Google Calendar entries, or any unrelated user data.
+- No Commercial Sharing: Administrator Google account information is used strictly for authentication and is never shared, sold, or used for commercial or advertising purposes.
+
+5. Cookies and Technical Tracking
+We adhere to a privacy-first approach to website storage. Our website uses only strictly necessary technical cookies and storage mechanisms required for system security and operational integrity:
+- vip_admin_session: The administrator session uses a cryptographically generated random token stored in an HttpOnly cookie with the SameSite=Lax attribute. The Secure attribute is enforced in production environments. A hash of the token is stored server-side for session verification. It expires automatically after 7 days of inactivity.
+- vip_oauth_state: A short-lived (10-minute), HttpOnly cookie containing a Base64-encoded array of cryptographically generated random state tokens used during the Google OAuth authentication handshake to prevent Cross-Site Request Forgery (CSRF).
+- vip_kiosk_session: A dedicated hardware authentication token used strictly on salon tablet devices for walk-in check-ins.
+
+No Third-Party Advertising Cookies: We do not deploy marketing cookies, tracking pixels, or cross-site tracking scripts on public pages.
+
+6. Third-Party Service Providers & Data Sharing
+We do not sell, rent, or trade your personal information. We disclose personal information only to trusted technical infrastructure providers that support our website operations under strict security standards:
+- Cloudflare (Configured Edge Proxy & DNS): When domain traffic is routed through Cloudflare, web requests pass through Cloudflare's edge network for DNS resolution, DDoS mitigation, and SSL/TLS encryption, where Cloudflare may process visitor IP addresses and technical request headers in accordance with its privacy standards.
+- Hosting & Server Infrastructure: Our planned architecture runs backend API, Next.js frontend, and PostgreSQL database services within isolated Docker containers on server infrastructure located in the United States.
+- Backblaze B2 (Offsite Disaster Recovery Storage): Offsite backups of database dumps and media archives are configured for upload to Backblaze B2 cloud storage with encryption enabled. (Specific bucket access permissions, versioning rules, and lifecycle policies are managed within cloud account settings.)
+- Google Maps (Embedded Location Map): Our Location page features an embedded Google Maps iframe to assist customers with driving directions. Interacting with or loading the map connects your browser directly to Google servers; no customer personal booking data is shared with Google Maps, and no server-side Google Maps API key is utilized for mapping.
+- Legal & Regulatory Disclosures: We may disclose personal information if required by a valid court order, subpoena, or applicable law, or to protect the safety, property, or legal rights of VIP Nails & Spa, our customers, or the public.
+
+7. Future Automated SMS Messaging Program (Planned Feature)
+Notice of Planned Capability — Feature Not Currently Active:
+Please note: Automated SMS text messaging is currently NOT integrated or active on our website or kiosk. We do not currently send automated SMS messages, and no customer is currently enrolled. This section discloses the terms of our future messaging program once officially launched.
+
+A. Scope of Planned Text Messaging:
+- Appointment & Service Messages: When launched, customers who schedule an appointment may receive automated text messages for appointment confirmations, scheduling modifications, queue notifications, and appointment reminders.
+- Re-engagement Reminders: Occasional service reminders may be sent after a designated period of customer inactivity (e.g., 15 or 30 days following your prior nail service).
+- Promotional Offers & Time-Limited Vouchers: With separate, explicit opt-in consent, customers may receive notices of seasonal promotions, birthday vouchers, or holiday discounts.
+
+B. Service Messages vs. Marketing Consent:
+Providing your phone number for an appointment reservation or walk-in service allows us to contact you regarding that specific service transaction. Marketing messages require distinct, voluntary consent and are never a condition of purchasing any salon service.
+
+C. Message Frequency & Carrier Rates:
+Message frequency varies based on your appointment bookings and salon activity. Standard message and data rates may apply depending on your mobile carrier plan. VIP Nails & Spa does not impose extra charges for text messages.
+
+D. Opt-Out, STOP & HELP Disclosures:
+Once the SMS service is live, you may opt out of automated text messages at any time by replying STOP to any message received. To receive help or customer support regarding text messaging, reply HELP or contact our salon directly at (555) 010-0199. After sending STOP, you will receive a single confirmation message verifying your cancellation.
+
+Carrier & Mobile Information Protection Commitment:
+No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. All the above categories exclude text messaging originator opt-in data and consent; this information will not be shared with any third parties, sold, rented, or traded.
+Mobile data will be processed solely by our contracted SMS communications delivery provider for the sole purpose of transmitting your requested messages.
+
+8. Data Retention and Deletion
+We retain personal information only for as long as reasonably necessary to fulfill the purposes described in this Privacy Policy:
+- Customer Profiles & Booking Records: Maintained to facilitate appointment scheduling, record service history, and administer loyalty visits. We do not provide public or self-service customer accounts. Privacy inquiries, including requests to review or update contact records, may be submitted directly to salon management.
+- Administrative Sessions: Active administrator sessions expire automatically after 7 days of inactivity. Expired sessions are automatically invalidated when their expiration time is reached and cannot be used to access protected resources.
+- Backup Archives: Automated backups in Backblaze B2 are governed by retention cycles; older completed backup archives become eligible for pruning according to retention rules and safety floor protections, subject to cloud storage bucket lifecycle settings.
+- Operational Records: Service transaction records may be retained as reasonably necessary for salon operations, tax and accounting recordkeeping, dispute resolution, or applicable legal obligations.
+
+9. Security Safeguards & Operational Limits
+We implement administrative, technical, and physical safeguards designed to protect personal information against unauthorized access, destruction, loss, or alteration:
+- Enforced HTTPS/TLS encryption for all data in transit between your browser and our servers.
+- Server-side session management with cryptographically strong SHA-256 token hashing.
+- Password hashing using memory-hard Argon2id algorithms for local staff accounts.
+- Database isolation within a private internal Docker container network that is never exposed directly to the public internet.
+- Strict rate limiting on authentication routes to mitigate automated brute-force attacks.
+
+Security Disclaimer: While we implement industry-standard safeguards, no method of transmission over the Internet or electronic storage system is 100% secure. We cannot guarantee absolute security against all unforeseen vulnerabilities.
+
+10. Your Privacy Rights and Choices
+We provide you with transparent control over your personal information:
+- Right to Access & Review: You may contact our salon to request a summary of the contact details and appointment history associated with your phone number.
+- Right to Correction: You may request that our staff correct any inaccurate contact details (such as a misspelled name or updated phone number).
+- Right to Request Deletion: You may request deletion of your customer contact record by contacting salon management. Requests are reviewed on a case-by-case basis; certain records (such as appointment history needed for business operations, accounting, dispute resolution, or applicable legal obligations) may be retained where appropriate.
+- Non-Discrimination: We will never deny services, charge different prices, or provide a lower quality of salon service because you exercised your privacy rights.
+
+Please note that our website does not operate an automated self-service customer portal. To submit an access, correction, or privacy inquiry, please contact our salon by telephone at (555) 010-0199 or by email at hello@example.com. We verify the requester's identity before processing requests, and all requests remain subject to applicable operational and legal retention exceptions.
+
+11. Children's Privacy
+Our website and online booking services are directed to the general public and are not intended for children under the age of 13. We do not knowingly collect personal information online from children under 13 without verifiable parental consent.
+
+When minors receive nail salon services at our facility, appointments must be scheduled by a parent or legal guardian. If we learn that personal information of a child under 13 has been collected online without parental verification, we will promptly delete that information from our active database.
+
+12. Jurisdiction & Governing Law
+VIP Nails & Spa operates exclusively within the State of New York, United States. Our servers and service providers are based in the United States. If you access our website from outside the United States, your information will be transferred to, stored, and processed in the United States under United States federal and New York state law.
+
+13. Changes to This Privacy Policy
+We may update this Privacy Policy from time to time to reflect operational modifications, technical advancements, or regulatory requirements. When revisions occur, we will update the "Last Updated" date at the top of this page.
+
+We encourage you to review this page periodically to remain informed about how we protect your personal information.
+
+14. Contact Us
+If you have questions, comments, or requests regarding this Privacy Policy or our data handling practices, please contact us:
+
+VIP Nails & Spa
+123 Main Street, Metropolis, NY 10001, USA
+Telephone: (555) 010-0199
+Email: hello@example.com
+
+In-person inquiries are welcome during regular salon operating hours. Please visit our Location & Hours page for current salon schedule.

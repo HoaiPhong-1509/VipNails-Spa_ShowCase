@@ -28,6 +28,7 @@ export interface SelectProps {
   className?: string;
   containerClassName?: string;
   dropdownPosition?: "top" | "bottom";
+  dropdownAlign?: "left" | "right";
   menuClassName?: string;
   icon?: React.ElementType;
   required?: boolean;
@@ -51,6 +52,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       className = "",
       containerClassName = "",
       dropdownPosition = "bottom",
+      dropdownAlign = "left",
       menuClassName = "",
       icon: Icon,
       required,
@@ -96,18 +98,18 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     const isControlled = controlledValue !== undefined;
     const currentValue = isControlled ? controlledValue : uncontrolledValue;
 
-    const selectedOption = parsedOptions.find(
-      (opt) => String(opt.value) === String(currentValue)
-    ) || parsedOptions[0];
+    const selectedOption =
+      parsedOptions.find((opt) => String(opt.value) === String(currentValue)) ||
+      (placeholder ? undefined : parsedOptions[0]);
 
     const [isOpen, setIsOpen] = React.useState(false);
     const containerRef = React.useRef<HTMLDivElement>(null);
     const sheetRef = React.useRef<HTMLDivElement>(null);
-    const [mounted, setMounted] = React.useState(false);
-
-    React.useEffect(() => {
-      setMounted(true);
-    }, []);
+    const isMounted = React.useSyncExternalStore(
+      () => () => {},
+      () => true,
+      () => false,
+    );
 
     // Close on click outside (for desktop dropdown and mobile sheet)
     React.useEffect(() => {
@@ -184,7 +186,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     const renderOptions = (isMobile: boolean) => {
       if (parsedOptions.length === 0) {
         return (
-          <div className="py-4 px-4 text-xs font-semibold text-muted text-center">
+          <div className="py-4 px-4 text-xs font-semibold text-slate-400 text-center">
             No options available
           </div>
         );
@@ -200,19 +202,28 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             aria-selected={isSelected}
             disabled={opt.disabled}
             onClick={() => handleSelect(opt)}
-            className={`w-full flex items-center justify-between ${
-              isMobile ? "px-4 py-3" : "px-3.5 py-2.5"
-            } rounded-xl text-sm font-medium transition-colors text-left ${
+            className={`w-full flex items-center justify-between text-left transition-colors ${
+              isMobile
+                ? "px-4 py-3 rounded-xl text-sm font-medium"
+                : "px-3 py-2 rounded-lg text-xs sm:text-sm font-medium"
+            } ${
               opt.disabled
-                ? "opacity-40 cursor-not-allowed"
+                ? "opacity-40 cursor-not-allowed text-slate-400"
                 : isSelected
-                ? "bg-m3-primary-container text-primary font-bold"
-                : "text-foreground hover:bg-m3-surface-container-low hover:text-primary cursor-pointer active:bg-m3-surface-container"
+                ? isMobile
+                  ? "bg-blue-50 text-blue-600 font-semibold border border-blue-200/60"
+                  : "bg-blue-50/90 text-blue-600 font-semibold"
+                : isMobile
+                ? "text-slate-700 hover:bg-slate-50 active:bg-slate-100 border border-transparent cursor-pointer"
+                : "text-slate-700 hover:bg-slate-50 hover:text-slate-900 cursor-pointer active:bg-slate-100"
             }`}
           >
             <span className="truncate mr-2">{opt.label}</span>
             {isSelected && (
-              <Check size={16} className="text-primary shrink-0" />
+              <Check
+                size={isMobile ? 18 : 14}
+                className="text-blue-600 shrink-0"
+              />
             )}
           </button>
         );
@@ -220,21 +231,48 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
     };
 
     const hasCustomBg = className.includes("bg-");
-    const bgClass = hasCustomBg ? "" : "bg-m3-surface-container";
-    const hasCustomPadding = className.includes("py-") || className.includes("p-");
+    const bgClass = hasCustomBg ? "" : "bg-slate-50 hover:bg-white";
+
+    const hasCustomBorder = className.includes("border");
+    const borderClass = hasCustomBorder ? "" : "border border-slate-200/80 hover:border-slate-300";
+
+    const hasCustomRounded = className.includes("rounded-");
+    const roundedClass = hasCustomRounded ? "" : "rounded-lg";
+
+    const hasCustomPadding =
+      className.includes("py-") ||
+      className.includes("p-") ||
+      className.includes("px-") ||
+      className.includes("pl-");
     const paddingClass = hasCustomPadding
       ? ""
-      : `${Icon ? "pl-11" : "pl-4"} pr-4 py-2.5 sm:py-3`;
+      : "px-3 py-2 text-xs sm:text-sm";
+
+    const hasCustomText = className.includes("text-");
+    const textClass = hasCustomText ? "" : "text-slate-700 hover:text-slate-900 font-medium";
+
+    const hasCustomShadow = className.includes("shadow-");
+    const shadowClass = hasCustomShadow ? "" : "shadow-2xs";
+
+    const openClass = isOpen
+      ? hasCustomBg
+        ? "ring-2 ring-blue-500/20 border-blue-500 text-slate-900"
+        : "ring-2 ring-blue-500/20 border-blue-500 bg-white text-slate-900"
+      : "";
+
+    const errorClass = error
+      ? "border-rose-400 bg-rose-50/50 text-rose-900 ring-2 ring-rose-400/20"
+      : "";
 
     return (
       <div className={`flex flex-col gap-1.5 ${containerClassName || "w-full"}`} ref={containerRef}>
         {label && (
           <label
             htmlFor={selectId}
-            className="text-xs font-bold uppercase tracking-wider text-muted select-none"
+            className="text-xs font-semibold text-slate-700 select-none flex items-center justify-between"
           >
-            {label}
-            {required && <span className="text-error ml-1">*</span>}
+            <span>{label}</span>
+            {required && <span className="text-rose-500 font-bold ml-1">*</span>}
           </label>
         )}
 
@@ -257,20 +295,12 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             aria-haspopup="listbox"
             aria-expanded={isOpen}
             onClick={() => !disabled && setIsOpen((prev) => !prev)}
-            className={`w-full flex items-center justify-between text-left rounded-2xl border-0 ${bgClass} ${paddingClass} text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-none transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-              isOpen
-                ? hasCustomBg
-                  ? "ring-2 ring-primary/20"
-                  : "ring-2 ring-primary/20 bg-m3-surface-container-high/60"
-                : ""
-            } ${
-              error ? "bg-red-50 text-error focus:ring-error/30" : ""
-            } ${className}`}
+            className={`group w-full flex items-center justify-between text-left ${roundedClass} ${borderClass} ${bgClass} ${paddingClass} ${textClass} focus:outline-none ${shadowClass} transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-slate-100 disabled:border-slate-200 ${openClass} ${errorClass} ${className}`}
           >
-            <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1 mr-1.5">
               {Icon && (
-                <div className="text-muted shrink-0">
-                  <Icon size={16} />
+                <div className="text-slate-400 shrink-0">
+                  <Icon size={14} />
                 </div>
               )}
               <span className="truncate">
@@ -279,9 +309,11 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             </div>
 
             <ChevronDown
-              size={16}
-              className={`shrink-0 text-primary/70 transition-transform duration-200 ${
-                isOpen ? "rotate-180" : ""
+              size={14}
+              className={`shrink-0 transition-transform duration-200 ${
+                isOpen
+                  ? "rotate-180 text-blue-500"
+                  : "text-slate-400 group-hover:text-slate-600"
               }`}
             />
           </button>
@@ -292,26 +324,26 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
               role="listbox"
               className={`hidden md:flex absolute z-[60] ${
                 dropdownPosition === "top"
-                  ? "bottom-full left-0 mb-2 slide-in-from-bottom-2"
-                  : "top-full left-0 mt-2 slide-in-from-top-2"
+                  ? `bottom-full ${dropdownAlign === "right" ? "right-0 left-auto" : "left-0"} mb-1.5 slide-in-from-bottom-2`
+                  : `top-full ${dropdownAlign === "right" ? "right-0 left-auto" : "left-0"} mt-1.5 slide-in-from-top-2`
               } ${
                 menuClassName?.includes("min-w-") || menuClassName?.includes("w-")
                   ? ""
-                  : "w-full min-w-[180px]"
-              } bg-white rounded-2xl shadow-xl shadow-stone-900/10 border border-m3-surface-container-high/80 animate-in fade-in duration-150 zoom-in-95 max-h-64 flex-col p-1.5 ${menuClassName}`}
+                  : "w-full min-w-[160px]"
+              } bg-white rounded-xl shadow-lg shadow-slate-900/10 border border-slate-200/90 animate-in fade-in duration-150 zoom-in-95 max-h-64 flex-col p-1 ${menuClassName}`}
             >
-              <div className="overflow-y-auto max-h-56 space-y-0.5 flex-grow">
+              <div className="overflow-y-auto max-h-56 space-y-0.5 flex-grow thin-scrollbar pr-0.5">
                 {renderOptions(false)}
               </div>
             </div>
           )}
 
           {/* Mobile Bottom Sheet: Portaled to document.body to avoid parent modal clipping/containing block */}
-          {isOpen && mounted && typeof document !== "undefined" && createPortal(
+          {isOpen && isMounted && typeof document !== "undefined" && createPortal(
             <div className="md:hidden fixed inset-0 z-[100] flex flex-col justify-end">
               {/* Backdrop Overlay */}
               <div
-                className="fixed inset-0 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
+                className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200"
                 onClick={() => setIsOpen(false)}
                 aria-hidden="true"
               />
@@ -320,19 +352,19 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
               <div
                 ref={sheetRef}
                 role="listbox"
-                className="relative z-10 w-full bg-white rounded-t-[32px] shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[85vh] flex flex-col p-4 pb-8"
+                className="relative z-10 w-full bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 animate-in slide-in-from-bottom duration-300 max-h-[85vh] flex flex-col p-4 pb-8"
               >
                 {/* Drag Handle & Header */}
-                <div className="pt-1 pb-3 px-1 flex flex-col items-center shrink-0">
-                  <div className="w-12 h-1.5 bg-m3-surface-container-highest rounded-full mb-3" />
+                <div className="pt-1 pb-3 px-1 flex flex-col items-center shrink-0 border-b border-slate-100">
+                  <div className="w-10 h-1 bg-slate-300 rounded-full mb-3" />
                   <div className="w-full flex justify-between items-center">
-                    <h3 className="font-bold text-foreground text-sm">
+                    <h3 className="font-semibold text-slate-900 text-sm">
                       {label || placeholder || "Select Option"}
                     </h3>
                     <button
                       type="button"
                       onClick={() => setIsOpen(false)}
-                      className="w-7 h-7 rounded-full bg-m3-surface-container text-muted hover:text-primary flex items-center justify-center text-xs transition-colors cursor-pointer"
+                      className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-xs transition-colors cursor-pointer active:scale-95"
                       aria-label="Close"
                     >
                       <X size={14} />
@@ -341,7 +373,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                 </div>
 
                 {/* Options List */}
-                <div className="overflow-y-auto max-h-[60vh] space-y-1 flex-grow">
+                <div className="overflow-y-auto max-h-[60vh] space-y-1 flex-grow thin-scrollbar py-2">
                   {renderOptions(true)}
                 </div>
               </div>
@@ -350,7 +382,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           )}
         </div>
 
-        {error && <span className="text-xs font-medium text-error mt-0.5">{error}</span>}
+        {error && <span className="text-xs font-medium text-rose-500 mt-0.5">{error}</span>}
       </div>
     );
   }

@@ -21,7 +21,7 @@ type BusinessInfoResponse = {
 };
 
 export default async function JsonLd() {
-  const backendUrl = process.env.API_URL || "http://backend:3000";
+  const backendUrl = process.env.API_URL || "http://localhost:3001";
   let data: BusinessInfoResponse | null = null;
 
   try {
@@ -40,8 +40,8 @@ export default async function JsonLd() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NailSalon",
-    "name": settings.businessName || "VIP NAILS & SPA",
-    "url": settings.websiteUrl || "https://vipnailsshelby.com",
+    "name": settings.businessName || "VIP Nails & Spa",
+    "url": settings.websiteUrl || "https://example.com",
     "telephone": settings.phone || undefined,
     "email": settings.email || undefined,
     "address": {

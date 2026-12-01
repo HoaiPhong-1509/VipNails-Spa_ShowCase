@@ -1,24 +1,139 @@
 "use client";
 
 import * as React from "react";
-import { 
-  format, 
-  parseISO, 
-  startOfDay, 
-  endOfDay, 
-  eachDayOfInterval, 
-  startOfWeek, 
-  startOfMonth, 
-  endOfWeek, 
-  endOfMonth, 
-  addMonths, 
-  subMonths, 
-  isSameMonth, 
-  isSameDay, 
-  isBefore, 
-  isAfter 
+import { createPortal } from "react-dom";
+import {
+  format,
+  parseISO,
+  startOfDay,
+  endOfDay,
+  eachDayOfInterval,
+  startOfWeek,
+  startOfMonth,
+  endOfWeek,
+  endOfMonth,
+  addMonths,
+  subMonths,
+  isSameMonth,
+  isSameDay,
+  isBefore,
+  isAfter,
 } from "date-fns";
 import { ChevronLeft, ChevronRight, X, Calendar as CalendarIcon } from "lucide-react";
+
+const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+function parseInitialMonth(selectedDate?: string, minDateStr?: string): Date {
+  try {
+    if (selectedDate) return parseISO(selectedDate);
+    if (minDateStr) return parseISO(minDateStr);
+  } catch {
+    // Fallback to current date
+  }
+  return new Date();
+}
+
+type CalendarMonthGridProps = {
+  currentMonth: Date;
+  selectedDate: string;
+  minDate: Date;
+  maxDate: Date;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onSelectDay: (dateStr: string) => void;
+};
+
+function CalendarMonthGrid({
+  currentMonth,
+  selectedDate,
+  minDate,
+  maxDate,
+  onPrevMonth,
+  onNextMonth,
+  onSelectDay,
+}: CalendarMonthGridProps) {
+  const days = eachDayOfInterval({
+    start: startOfWeek(startOfMonth(currentMonth)),
+    end: endOfWeek(endOfMonth(currentMonth)),
+  });
+
+  const isPrevDisabled = isBefore(endOfMonth(subMonths(currentMonth, 1)), minDate);
+  const isNextDisabled = isAfter(startOfMonth(addMonths(currentMonth, 1)), maxDate);
+  const today = new Date();
+
+  return (
+    <>
+      {/* Month Navigation */}
+      <div className="flex items-center justify-between mb-3">
+        <span className="font-semibold text-[#261C19] text-sm sm:text-base">
+          {format(currentMonth, "MMMM yyyy")}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onPrevMonth}
+            disabled={isPrevDisabled}
+            aria-label="Previous month"
+            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+          >
+            <ChevronLeft size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={onNextMonth}
+            disabled={isNextDisabled}
+            aria-label="Next month"
+            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+
+      {/* Day of Week Labels */}
+      <div className="grid grid-cols-7 gap-1 mb-1.5 text-center text-[11px] font-semibold text-[#786C65] uppercase tracking-wider">
+        {WEEKDAY_LABELS.map((d) => (
+          <div key={d} className="py-1">
+            {d}
+          </div>
+        ))}
+      </div>
+
+      {/* Days Grid */}
+      <div className="grid grid-cols-7 gap-1">
+        {days.map((day, idx) => {
+          const dateStr = format(day, "yyyy-MM-dd");
+          const isSelected = dateStr === selectedDate;
+          const isToday = isSameDay(day, today);
+          const isOutsideMonth = !isSameMonth(day, currentMonth);
+          const isDisabled = isBefore(day, minDate) || isAfter(day, maxDate);
+
+          return (
+            <button
+              key={idx}
+              type="button"
+              disabled={isDisabled}
+              onClick={() => onSelectDay(dateStr)}
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-md flex items-center justify-center text-xs sm:text-sm font-medium transition-colors mx-auto tabular-nums ${
+                isSelected
+                  ? "bg-[#261C19] text-white font-semibold cursor-pointer"
+                  : isDisabled
+                  ? "opacity-25 cursor-not-allowed pointer-events-none text-[#8C7A70]"
+                  : isOutsideMonth
+                  ? "text-[#9A8E86]/45 hover:bg-[#FAF6F0]/60 cursor-pointer"
+                  : isToday
+                  ? "border border-[#261C19] text-[#261C19] font-semibold hover:bg-[#FAF6F0] cursor-pointer"
+                  : "text-[#261C19] hover:bg-[#FAF6F0] cursor-pointer"
+              }`}
+            >
+              {format(day, "d")}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
 
 export type MiniCalendarProps = {
   selectedDate: string;
@@ -33,101 +148,28 @@ export function MiniCalendar({
   onChange,
   minDateStr,
   maxDateStr,
-  className = ""
+  className = "",
 }: MiniCalendarProps) {
-  const [currentMonth, setCurrentMonth] = React.useState(() => {
-    try {
-      return selectedDate ? parseISO(selectedDate) : (minDateStr ? parseISO(minDateStr) : new Date());
-    } catch {
-      return new Date();
-    }
-  });
+  const [currentMonth, setCurrentMonth] = React.useState(() =>
+    parseInitialMonth(selectedDate, minDateStr),
+  );
 
   const minDate = minDateStr ? startOfDay(parseISO(minDateStr)) : new Date(1970, 0, 1);
   const maxDate = maxDateStr ? endOfDay(parseISO(maxDateStr)) : new Date(2099, 11, 31);
 
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(currentMonth)),
-    end: endOfWeek(endOfMonth(currentMonth)),
-  });
-
-  const nextMonth = () => setCurrentMonth(prev => addMonths(prev, 1));
-  const prevMonth = () => setCurrentMonth(prev => subMonths(prev, 1));
-
-  const isPrevDisabled = isBefore(endOfMonth(subMonths(currentMonth, 1)), minDate);
-  const isNextDisabled = isAfter(startOfMonth(addMonths(currentMonth, 1)), maxDate);
-
-  const today = new Date();
-
   return (
-    <div className={`p-4 bg-white rounded-3xl w-full max-w-[340px] mx-auto select-none ${className}`}>
-      {/* Month Navigation */}
-      <div className="flex items-center justify-between mb-3 px-1">
-        <span className="font-bold text-foreground text-sm sm:text-base">
-          {format(currentMonth, "MMMM yyyy")}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={prevMonth}
-            disabled={isPrevDisabled}
-            aria-label="Previous month"
-            className="w-8 h-8 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-muted hover:text-primary flex items-center justify-center text-sm font-bold transition-colors disabled:opacity-20 disabled:pointer-events-none"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={nextMonth}
-            disabled={isNextDisabled}
-            aria-label="Next month"
-            className="w-8 h-8 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-muted hover:text-primary flex items-center justify-center text-sm font-bold transition-colors disabled:opacity-20 disabled:pointer-events-none"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* Day of Week Labels */}
-      <div className="grid grid-cols-7 gap-1 mb-2 text-center text-[11px] font-bold text-muted/80 uppercase">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-          <div key={d} className="py-0.5">{d}</div>
-        ))}
-      </div>
-
-      {/* Days Grid */}
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-        {days.map((day, idx) => {
-          const dateStr = format(day, 'yyyy-MM-dd');
-          const isSelected = dateStr === selectedDate;
-          const isToday = isSameDay(day, today);
-          const isOutsideMonth = !isSameMonth(day, currentMonth);
-          const isDisabled = isBefore(day, minDate) || isAfter(day, maxDate);
-
-          return (
-            <button
-              key={idx}
-              type="button"
-              disabled={isDisabled}
-              onClick={() => onChange(dateStr)}
-              className={`
-                w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-semibold transition-all mx-auto active:scale-95
-                ${isSelected
-                  ? 'bg-primary text-white font-bold'
-                  : isDisabled
-                    ? 'opacity-20 cursor-not-allowed pointer-events-none text-muted'
-                    : isOutsideMonth
-                      ? 'text-muted/30 hover:bg-transparent'
-                      : isToday
-                        ? 'ring-2 ring-primary/40 text-primary font-bold hover:bg-m3-surface-container'
-                        : 'text-foreground hover:bg-m3-surface-container hover:text-primary'}
-              `}
-            >
-              {format(day, 'd')}
-            </button>
-          );
-        })}
-      </div>
+    <div
+      className={`p-4 bg-white border border-[#E6DDD2] rounded-lg w-full max-w-[340px] mx-auto select-none ${className}`}
+    >
+      <CalendarMonthGrid
+        currentMonth={currentMonth}
+        selectedDate={selectedDate}
+        minDate={minDate}
+        maxDate={maxDate}
+        onPrevMonth={() => setCurrentMonth((prev) => subMonths(prev, 1))}
+        onNextMonth={() => setCurrentMonth((prev) => addMonths(prev, 1))}
+        onSelectDay={onChange}
+      />
     </div>
   );
 }
@@ -140,6 +182,7 @@ export type MiniCalendarModalProps = {
   minDateStr?: string;
   maxDateStr?: string;
   title?: string;
+  todayDateStr?: string;
 };
 
 export function MiniCalendarModal({
@@ -149,15 +192,12 @@ export function MiniCalendarModal({
   onChange,
   minDateStr,
   maxDateStr,
-  title = "Select Date"
+  title = "Select Date",
+  todayDateStr,
 }: MiniCalendarModalProps) {
-  const [currentMonth, setCurrentMonth] = React.useState(() => {
-    try {
-      return selectedDate ? parseISO(selectedDate) : (minDateStr ? parseISO(minDateStr) : new Date());
-    } catch {
-      return new Date();
-    }
-  });
+  const [currentMonth, setCurrentMonth] = React.useState(() =>
+    parseInitialMonth(selectedDate, minDateStr),
+  );
 
   const [prevOpenState, setPrevOpenState] = React.useState({ isOpen, selectedDate });
   if (isOpen !== prevOpenState.isOpen || selectedDate !== prevOpenState.selectedDate) {
@@ -169,20 +209,24 @@ export function MiniCalendarModal({
     }
   }
 
-  // Handle ESC key and lock body scroll on mobile
+  const isMounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+
   React.useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === "Escape") onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    
-    // Prevent background scrolling
+    window.addEventListener("keydown", handleKeyDown);
+
     const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = originalOverflow;
     };
   }, [isOpen, onClose]);
@@ -191,17 +235,6 @@ export function MiniCalendarModal({
 
   const minDate = minDateStr ? startOfDay(parseISO(minDateStr)) : new Date(1970, 0, 1);
   const maxDate = maxDateStr ? endOfDay(parseISO(maxDateStr)) : new Date(2099, 11, 31);
-
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(currentMonth)),
-    end: endOfWeek(endOfMonth(currentMonth)),
-  });
-
-  const nextMonth = () => setCurrentMonth(prev => addMonths(prev, 1));
-  const prevMonth = () => setCurrentMonth(prev => subMonths(prev, 1));
-
-  const isPrevDisabled = isBefore(endOfMonth(subMonths(currentMonth, 1)), minDate);
-  const isNextDisabled = isAfter(startOfMonth(addMonths(currentMonth, 1)), maxDate);
 
   const parsedSelected = selectedDate ? parseISO(selectedDate) : null;
   const today = new Date();
@@ -212,131 +245,77 @@ export function MiniCalendarModal({
   };
 
   const handleTodayClick = () => {
-    const todayStr = format(today, 'yyyy-MM-dd');
-    if (!isBefore(today, minDate) && !isAfter(today, maxDate)) {
+    const todayStr = todayDateStr || format(today, "yyyy-MM-dd");
+    const todayDateObj = todayDateStr ? parseISO(todayDateStr) : today;
+    if (!isBefore(todayDateObj, minDate) && !isAfter(todayDateObj, maxDate)) {
       handleSelectDay(todayStr);
     } else {
-      setCurrentMonth(today);
+      setCurrentMonth(todayDateObj);
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label={title}>
+  const modalContent = (
+    <div className="fixed inset-0 z-[100] overflow-hidden" role="dialog" aria-modal="true" aria-label={title}>
       {/* Backdrop */}
-      <div 
+      <div
         className="fixed inset-0 bg-black/45 backdrop-blur-xs animate-in fade-in duration-200"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Sheet on mobile, Dialog on desktop */}
-      <div className="fixed z-50 inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[380px] bg-white rounded-t-[32px] sm:rounded-[28px] p-5 sm:p-6 animate-in slide-in-from-bottom duration-300 sm:zoom-in-95 sm:fade-in max-h-[92vh] overflow-y-auto no-scrollbar shadow-none border-0 select-none">
-        {/* Mobile drag handle */}
-        <div className="sm:hidden w-12 h-1.5 bg-m3-surface-container-highest rounded-full mx-auto mb-4" />
+      <div className="fixed z-[100] inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[360px] bg-white border border-[#E6DDD2] rounded-t-xl sm:rounded-lg p-5 animate-in slide-in-from-bottom duration-200 sm:zoom-in-95 sm:fade-in max-h-[92vh] overflow-y-auto no-scrollbar shadow-xl select-none">
+        {/* Mobile Drag Handle */}
+        <div className="flex items-center justify-center pt-0 pb-3 sm:hidden">
+          <div className="w-10 h-1 bg-[#E6DDD2] rounded-full" />
+        </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[11px] font-bold text-muted uppercase tracking-wider">{title}</span>
+        <div className="flex items-start justify-between gap-3 pb-3.5 mb-4 border-b border-[#EFEAE2]">
+          <div>
+            <span className="text-[11px] font-semibold text-[#B45309] uppercase tracking-wider block">
+              {title}
+            </span>
+            <div className="text-lg sm:text-xl font-sans font-bold text-[#261C19] tracking-tight mt-0.5">
+              {parsedSelected ? format(parsedSelected, "EEE, MMM d, yyyy") : "Choose a date"}
+            </div>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-muted hover:text-primary flex items-center justify-center transition-colors text-xs font-bold"
+            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#786C65] hover:text-[#261C19] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             aria-label="Close calendar"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
 
-        {/* Selected Date Headline */}
+        {/* Calendar Grid */}
         <div className="mb-4">
-          <div className="text-xl sm:text-2xl font-sans font-bold text-primary tracking-tight">
-            {parsedSelected ? format(parsedSelected, 'EEE, MMM d, yyyy') : 'Choose a date'}
-          </div>
-        </div>
-
-        <div className="h-px bg-m3-surface-container mb-4" />
-
-        {/* Month Navigation */}
-        <div className="flex items-center justify-between mb-3 px-1">
-          <span className="font-bold text-foreground text-sm sm:text-base">
-            {format(currentMonth, 'MMMM yyyy')}
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={prevMonth}
-              disabled={isPrevDisabled}
-              aria-label="Previous month"
-              className="w-8 h-8 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-muted hover:text-primary flex items-center justify-center text-sm font-bold transition-colors disabled:opacity-20 disabled:pointer-events-none"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={nextMonth}
-              disabled={isNextDisabled}
-              aria-label="Next month"
-              className="w-8 h-8 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-muted hover:text-primary flex items-center justify-center text-sm font-bold transition-colors disabled:opacity-20 disabled:pointer-events-none"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
-
-        {/* Day of Week Labels */}
-        <div className="grid grid-cols-7 gap-1 mb-2 text-center text-[11px] font-bold text-muted/80 uppercase">
-          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-            <div key={d} className="py-0.5">{d}</div>
-          ))}
-        </div>
-
-        {/* Days Grid */}
-        <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-5">
-          {days.map((day, idx) => {
-            const dateStr = format(day, 'yyyy-MM-dd');
-            const isSelected = dateStr === selectedDate;
-            const isToday = isSameDay(day, today);
-            const isOutsideMonth = !isSameMonth(day, currentMonth);
-            const isDisabled = isBefore(day, minDate) || isAfter(day, maxDate);
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={isDisabled}
-                onClick={() => handleSelectDay(dateStr)}
-                className={`
-                  w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-semibold transition-all mx-auto active:scale-95
-                  ${isSelected
-                    ? 'bg-primary text-white font-bold'
-                    : isDisabled
-                      ? 'opacity-20 cursor-not-allowed pointer-events-none text-muted'
-                      : isOutsideMonth
-                        ? 'text-muted/30 hover:bg-transparent'
-                        : isToday
-                          ? 'ring-2 ring-primary/40 text-primary font-bold hover:bg-m3-surface-container'
-                          : 'text-foreground hover:bg-m3-surface-container hover:text-primary'}
-                `}
-              >
-                {format(day, 'd')}
-              </button>
-            );
-          })}
+          <CalendarMonthGrid
+            currentMonth={currentMonth}
+            selectedDate={selectedDate}
+            minDate={minDate}
+            maxDate={maxDate}
+            onPrevMonth={() => setCurrentMonth((prev) => subMonths(prev, 1))}
+            onNextMonth={() => setCurrentMonth((prev) => addMonths(prev, 1))}
+            onSelectDay={handleSelectDay}
+          />
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-2 border-t border-m3-surface-container">
+        <div className="flex items-center justify-between pt-3.5 border-t border-[#EFEAE2]">
           <button
             type="button"
             onClick={handleTodayClick}
-            className="text-xs font-bold text-primary hover:underline px-2 py-1 rounded-full transition-colors"
+            className="px-3 py-1.5 rounded-md border border-[#E6DDD2] bg-white hover:border-[#261C19] text-xs font-semibold text-[#261C19] transition-colors cursor-pointer"
           >
             Today
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-full font-bold text-xs sm:text-sm text-muted bg-m3-surface-container hover:bg-m3-surface-container-high transition-colors"
+            className="px-4 py-1.5 rounded-md border border-[#E6DDD2] bg-[#FAF6F0] hover:border-[#261C19] text-xs font-semibold text-[#382A25] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -344,6 +323,10 @@ export function MiniCalendarModal({
       </div>
     </div>
   );
+
+  return isMounted && typeof document !== "undefined"
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }
 
 export type MaterialDatePickerProps = {
@@ -365,7 +348,7 @@ export function MaterialDatePicker({
   className = "",
   placeholder = "Select date",
   displayFormat = "MM/dd/yyyy",
-  title = "Select Date"
+  title = "Select Date",
 }: MaterialDatePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
 
@@ -383,11 +366,11 @@ export function MaterialDatePicker({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className={`flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-primary font-semibold text-xs sm:text-sm active:scale-[0.98] transition-all cursor-pointer select-none border-0 ${className}`}
+        className={`flex items-center justify-between gap-2 px-3 py-1.5 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#261C19] font-medium text-xs transition-colors cursor-pointer select-none ${className}`}
         aria-label="Choose date"
       >
         <span>{displayDate}</span>
-        <CalendarIcon size={15} className="text-primary/70 shrink-0" />
+        <CalendarIcon size={14} className="text-[#786C65] shrink-0" />
       </button>
 
       <MiniCalendarModal

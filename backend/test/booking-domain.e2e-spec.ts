@@ -36,19 +36,11 @@ describe('Booking Domain Schema (e2e)', () => {
     });
     serviceId = service.id;
 
-    // Ensure clean fixture state for repeated test runs
-    await prisma.appointment.deleteMany({
-      where: { customer: { normalizedPhone: '+12025550101' } },
-    });
-    await prisma.customer.deleteMany({
-      where: { normalizedPhone: '+12025550101' },
-    });
-
     const customer = await prisma.customer.create({
       data: {
         firstName: 'Domain',
         lastName: 'Test',
-        normalizedPhone: '+12025550101',
+        normalizedPhone: '+1234567890' + Date.now(),
       },
     });
     customerId = customer.id;
@@ -58,7 +50,7 @@ describe('Booking Domain Schema (e2e)', () => {
     if (prisma && customerId) {
       await prisma.appointment.deleteMany({ where: { customerId } });
       await prisma.customer
-        .deleteMany({ where: { normalizedPhone: '+12025550101' } })
+        .delete({ where: { id: customerId } })
         .catch(() => {});
       await prisma.service.delete({ where: { id: serviceId } }).catch(() => {});
       await prisma.serviceCategory
@@ -76,7 +68,7 @@ describe('Booking Domain Schema (e2e)', () => {
       data: {
         idempotencyKey: 'domain-test-' + Date.now(),
         customerName: 'Domain Test',
-        customerPhone: '202-555-0101',
+        customerPhone: '1234567890',
         customerId, // 9. Customer relation
         partySize: 2, // 1. partySize
         startAt,
@@ -171,7 +163,7 @@ describe('Booking Domain Schema (e2e)', () => {
         data: {
           idempotencyKey: 'domain-test-fail-' + Date.now(),
           customerName: 'Domain Test',
-          customerPhone: '202-555-0101',
+          customerPhone: '1234567890',
           partySize: 2,
           startAt,
           endAt,

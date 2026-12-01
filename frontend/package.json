@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test test/admin-navigation.test.mjs test/customers-page.test.mjs"
+    "test": "node --experimental-strip-types --test test/login-errors.test.mjs test/login-pages.test.mjs test/admin-navigation.test.mjs test/customers-page.test.mjs test/monitoring-page.test.mjs test/notification-monitoring.test.mjs test/privacy-page.test.mjs test/accessibility.test.mjs test/terms-and-policies.test.mjs test/canonical-equivalence.test.mjs test/kiosk-policy-modal.test.mjs test/consent-ui.test.mjs test/salon-timezone.test.mjs test/notifications.test.mjs test/operational-realtime.test.mjs test/e2e-lifecycle.test.mjs test/protected-route-auth.test.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug"
   },
   "dependencies": {
     "date-fns": "4.4.0",
@@ -18,6 +21,7 @@
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "20.19.43",
     "@types/react": "19.2.18",

@@ -11,6 +11,7 @@ import { ADMIN_SESSION_COOKIE_NAME } from '../constants/auth.constants';
 
 export interface RequestWithUser extends Request {
   user?: AuthenticatedAdmin;
+  sessionId?: string;
 }
 
 @Injectable()
@@ -24,6 +25,16 @@ export class AdminAuthGuard implements CanActivate {
 
     if (!sessionToken) {
       throw new UnauthorizedException();
+    }
+
+    if (typeof this.authService.validateSessionWithId === 'function') {
+      const result = await this.authService.validateSessionWithId(sessionToken);
+      if (!result) {
+        throw new UnauthorizedException();
+      }
+      request.user = result.user;
+      request.sessionId = result.sessionId;
+      return true;
     }
 
     const user = await this.authService.validateSession(sessionToken);

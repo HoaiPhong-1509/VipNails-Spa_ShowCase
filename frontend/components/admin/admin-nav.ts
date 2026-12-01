@@ -13,9 +13,10 @@ import {
   MonitorSmartphone,
   Activity,
   Users,
+  Contact,
   Settings,
   Briefcase,
-  Sparkles,
+  Store,
   Sliders,
   ShieldCheck,
 } from "lucide-react";
@@ -72,13 +73,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     title: "CUSTOMERS",
     icon: Users,
     items: [
-      { name: "Customer List", href: "/admin/customers", icon: Users },
+      { name: "Customer List", href: "/admin/customers", icon: Contact },
     ],
   },
   {
     id: "business",
     title: "BUSINESS",
-    icon: Sparkles,
+    icon: Store,
     items: [
       { name: "Services", href: "/admin/services", icon: Scissors },
       { name: "Events", href: "/admin/events", icon: Gift },
@@ -196,7 +197,31 @@ export function useAdminNav() {
 
   const handleLogout = async () => {
     try {
-      await fetchApi("/api/auth/logout", { method: "POST" });
+      let endpoint: string | undefined;
+      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+        try {
+          const swPromise = (async () => {
+            const reg = await navigator.serviceWorker.getRegistration();
+            const sub = await reg?.pushManager.getSubscription();
+            if (sub) {
+              const ep = sub.endpoint;
+              await sub.unsubscribe().catch(() => {});
+              return ep;
+            }
+            return undefined;
+          })();
+          const timeoutPromise = new Promise<undefined>((resolve) =>
+            setTimeout(() => resolve(undefined), 1500),
+          );
+          endpoint = await Promise.race([swPromise, timeoutPromise]);
+        } catch {
+          // ignore
+        }
+      }
+      await fetchApi("/api/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ endpoint }),
+      });
     } finally {
       router.push("/admin/login");
     }

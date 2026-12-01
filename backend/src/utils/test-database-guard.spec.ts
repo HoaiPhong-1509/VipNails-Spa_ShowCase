@@ -130,15 +130,15 @@ describe('TestDatabaseGuard — E2E Database Safety Hardening (Phase 4A.2)', () 
 
     it('strictly REJECTS production domains and remote hostnames', () => {
       const forbiddenHosts = [
-        'vipnailsshelby.com',
+        'example.com',
         'db.internal.vipnails.local',
-        'prod.db.vipnails.com',
+        'prod.db.example.com',
         'aws.rds.amazonaws.com',
         'supabase.co',
         'neon.tech',
         '10.0.0.1',
         '192.168.1.100',
-        '203.0.113.1',
+        '154.26.130.45',
       ];
 
       for (const host of forbiddenHosts) {
@@ -252,7 +252,7 @@ describe('TestDatabaseGuard — E2E Database Safety Hardening (Phase 4A.2)', () 
 
     it('throws TestDatabaseSecurityError without leaking raw password', () => {
       const badUrl =
-        'postgresql://root:supersecret12345@production.vipnails.com:5432/vipnails';
+        'postgresql://root:supersecret12345@production.example.com:5432/vipnails';
 
       try {
         assertSafeTestDatabaseUrl(badUrl, 'Test Unit');
@@ -263,7 +263,7 @@ describe('TestDatabaseGuard — E2E Database Safety Hardening (Phase 4A.2)', () 
         expect(securityErr.message).toContain('[SECURITY REJECTION]');
         expect(securityErr.message).not.toContain('supersecret12345');
         expect(securityErr.message).toContain(
-          '***:***@production.vipnails.com:5432/vipnails',
+          '***:***@production.example.com:5432/vipnails',
         );
       }
     });
@@ -379,7 +379,7 @@ describe('TestDatabaseGuard — E2E Database Safety Hardening (Phase 4A.2)', () 
         env: {
           ...process.env,
           DATABASE_URL:
-            'postgresql://admin:super_secret_password@production.vipnails.com:5432/vipnails_production',
+            'postgresql://admin:super_secret_password@production.example.com:5432/vipnails_production',
           TEST_DATABASE_URL: '',
         },
         encoding: 'utf8',
@@ -398,7 +398,7 @@ describe('TestDatabaseGuard — E2E Database Safety Hardening (Phase 4A.2)', () 
       expect(result.stderr).not.toContain('super_secret_password');
       expect(result.stdout).not.toContain('super_secret_password');
       expect(result.stderr).toContain(
-        '***:***@production.vipnails.com:5432/vipnails_production',
+        '***:***@production.example.com:5432/vipnails_production',
       );
 
       // 4. Migration runner must NEVER have been called

@@ -10,7 +10,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Check-in - VIP NAILS & SPA",
+  title: "Check-in - VIP Nails & Spa",
   robots: { index: false, follow: false },
   manifest: "/checkin/manifest.webmanifest",
   appleWebApp: {

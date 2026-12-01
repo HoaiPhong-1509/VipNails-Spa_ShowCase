@@ -14,9 +14,9 @@ Testing a high-concurrency booking platform requires more than isolated unit tes
 ```mermaid
 flowchart TD
     subgraph TestSuites["Automated Test Suites"]
-        UnitBackend["Backend Unit Tests\n(8 spec files)"]
-        UnitFrontend["Frontend Unit Tests\n(2 mjs files)"]
-        E2EBackend["Backend E2E Suites\n(4 e2e-spec files)"]
+        UnitBackend["Backend Unit Tests\n(60+ spec files)"]
+        UnitFrontend["Frontend Unit Tests\n(17 mjs files)"]
+        E2EBackend["Backend E2E Suites\n(7 e2e-spec files)"]
     end
 
     subgraph GuardsAndLaunchers["Fail-Closed Execution Perimeter"]
@@ -50,6 +50,12 @@ flowchart TD
 | `common/guards/csrf.guard.spec.ts` | `CsrfGuard` | Bypassing safe methods (`GET`, `HEAD`), validating `Origin` and `Referer` headers against `APP_ORIGIN`, rejecting forged origins. |
 | `appointments/appointments.service.spec.ts` | `AppointmentsService` | Single-guest and multi-guest booking duration aggregation, pricing calculations, capacity limits. |
 | `kiosk/kiosk.service.spec.ts` | `KioskService` | Walk-in check-in, duplicate ticket prevention within the same calendar business date, event dispatching to admin queues. |
+| `admin-users/admin-users.service.spec.ts` | `AdminUsersService` | Protected root accounts, role changes, deactivation side effects, security notification emission. |
+| `notifications/**/*.spec.ts` | Notification domain | Outbox leasing/retries, event fan-out, preference routing, Web Push payload validation, SMTP escalation, retention sweeps, SSE delivery. |
+| `media/media.service.spec.ts` | `MediaService` | Upload validation, concurrency-safe writes, orphan cleanup, free-space guard. |
+| `monitoring/monitoring.service.spec.ts` | `MonitoringService` | Health aggregation, backup status parsing, worker telemetry, internal system-event ingestion. |
+| `policies/policies.spec.ts`, `policies/consent-evidence.spec.ts` | Policy archive | SHA-256 integrity of versioned legal documents and consent evidence chains. |
+| `operational-events/**/*.spec.ts` | Realtime events | SSE connection registry, event serialization, admin activity broadcasting. |
 
 ### B. Backend E2E Test Suites (`backend/test/*.e2e-spec.ts`)
 | Test File | Test Category | Concurrency & Boundary Scenarios Verified |
@@ -58,12 +64,20 @@ flowchart TD
 | `booking-domain.e2e-spec.ts` | Domain Business Rules | Multi-guest booking creation, service duration aggregation, customer upsert by phone, immutable service snapshot creation. |
 | `roles-guard.e2e-spec.ts` | RBAC Access Control | Asserts `401 Unauthorized` for unauthenticated calls; asserts `200 OK` for `SUPER_ADMIN` and `ADMIN`; asserts `403 Forbidden` for `MANAGER` on sensitive business settings endpoints. |
 | `throttler.e2e-spec.ts` | Rate Limiting | Repeated rapid requests to login endpoints trigger `429 Too Many Requests` after exceeding configured window thresholds. |
+| `admin-users.e2e-spec.ts` | Admin user lifecycle | SUPER_ADMIN-only creation/update/delete, protected root account invariants. |
+| `media-concurrency.e2e-spec.ts` | Media storage | Concurrent uploads, path collision prevention, cleanup on failure. |
+| `final-service-audit.e2e-spec.ts` | Full-domain audit | Cross-module booking, check-in, and settings consistency checks. |
 
 ### C. Frontend Unit Tests (`frontend/test/*.test.mjs`)
 | Test File | Test Category | UI & Routing Scenarios Verified |
 |---|---|---|
 | `admin-navigation.test.mjs` | Navigation Integrity | Verifies admin sidebar and mobile navigation items link to valid, registered App Router pages. |
 | `customers-page.test.mjs` | Customer Management UI | Verifies customer search, table rendering, pagination, and customer detail view route bindings. |
+| `notifications.test.mjs`, `notification-monitoring.test.mjs` | Notification UI | Bell badge, notification center, detail modal, push opt-in, and monitoring panel wiring. |
+| `monitoring-page.test.mjs`, `operational-realtime.test.mjs` | Monitoring & realtime | Health widgets, worker telemetry, and SSE client integration. |
+| `terms-and-policies.test.mjs`, `privacy-page.test.mjs`, `consent-ui.test.mjs`, `kiosk-policy-modal.test.mjs` | Legal & consent | Policy versioning, consent capture, and canonical content equivalence. |
+| `e2e-lifecycle.test.mjs`, `protected-route-auth.test.mjs`, `login-pages.test.mjs`, `login-errors.test.mjs` | Auth & lifecycle | Route protection, login flows, and end-to-end booking journeys. |
+| `accessibility.test.mjs`, `salon-timezone.test.mjs` | Accessibility & dates | Skip links, form label associations, and salon timezone rendering. |
 
 ---
 

@@ -19,7 +19,7 @@ export class UpdateCustomerDto {
   )
   name?: string;
 
-  @ApiPropertyOptional({ example: '(704) 600-6990', maxLength: 20 })
+  @ApiPropertyOptional({ example: '(555) 010-0199', maxLength: 20 })
   @IsOptional()
   @IsString()
   @MinLength(7)

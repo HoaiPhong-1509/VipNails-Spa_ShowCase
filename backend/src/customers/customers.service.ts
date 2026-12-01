@@ -160,7 +160,10 @@ export class CustomersService {
     if (customerIds.length > 0) {
       const [latestBookings, lastCompletedVisits] = await Promise.all([
         this.prisma.appointment.findMany({
-          where: { customerId: { in: customerIds } },
+          where: {
+            customerId: { in: customerIds },
+            source: 'ONLINE',
+          },
           distinct: ['customerId'],
           orderBy: [{ customerId: 'asc' }, { startAt: 'desc' }, { id: 'desc' }],
           include: {
@@ -207,6 +210,7 @@ export class CustomersService {
       const displayName =
         [c.firstName, c.lastName].filter(Boolean).join(' ') ||
         latestBooking?.customerName ||
+        lastCompleted?.customerName ||
         'Customer';
 
       const totalCompletedVisits =
@@ -335,12 +339,14 @@ export class CustomersService {
       if (query?.claimsLimit) claimsLimit = sanitizeLimit(query.claimsLimit);
     }
 
+    const bookingWhere: Prisma.AppointmentWhereInput = {
+      customerId: id,
+      source: 'ONLINE',
+    };
+
     const checkInWhere: Prisma.AppointmentWhereInput = {
       customerId: id,
-      OR: [
-        { checkedInAt: { not: null } },
-        { status: { in: ['CHECKED_IN', 'COMPLETED'] } },
-      ],
+      checkedInAt: { not: null },
     };
 
     const claimsWhere: Prisma.CheckinRewardClaimWhereInput = {
@@ -363,8 +369,8 @@ export class CustomersService {
       totalClaims,
       claimRecords,
     ] = await Promise.all([
-      // 1. Total appointments count
-      this.prisma.appointment.count({ where: { customerId: id } }),
+      // 1. Total online bookings count (excludes pure walk-in check-ins)
+      this.prisma.appointment.count({ where: bookingWhere }),
       // 2. Completed visits count
       this.prisma.appointment.count({
         where: {
@@ -372,10 +378,10 @@ export class CustomersService {
           status: { in: ['CHECKED_IN', 'COMPLETED'] },
         },
       }),
-      // 3. Upcoming appointments count
+      // 3. Upcoming online bookings count
       this.prisma.appointment.count({
         where: {
-          customerId: id,
+          ...bookingWhere,
           status: { in: ['CONFIRMED', 'PENDING'] },
           startAt: { gte: now },
         },
@@ -398,9 +404,9 @@ export class CustomersService {
         orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
         select: { checkedInAt: true, startAt: true },
       }),
-      // 6. Latest booking regardless of status
+      // 6. Latest online booking regardless of status
       this.prisma.appointment.findFirst({
-        where: { customerId: id },
+        where: bookingWhere,
         orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
         include: {
           guests: {
@@ -419,9 +425,9 @@ export class CustomersService {
           },
         },
       }),
-      // 8. Paginated booking records
+      // 8. Paginated online booking records (excludes pure walk-in check-ins)
       this.prisma.appointment.findMany({
-        where: { customerId: id },
+        where: bookingWhere,
         skip: (bookingPage - 1) * bookingLimit,
         take: bookingLimit,
         orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
@@ -466,6 +472,7 @@ export class CustomersService {
     const displayName =
       [customer.firstName, customer.lastName].filter(Boolean).join(' ') ||
       latestBooking?.customerName ||
+      checkInRecords[0]?.customerName ||
       'Customer';
 
     const totalSpend = Number(spendResult?._sum?.totalPrice || 0).toFixed(2);

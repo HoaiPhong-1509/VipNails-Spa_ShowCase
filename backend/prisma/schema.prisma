@@ -41,7 +41,10 @@ model AdminUser {
   lastLoginAt         DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
-  sessions            Session[]
+  sessions                Session[]
+  notificationRecipients  NotificationRecipient[]
+  notificationPreferences NotificationPreference[]
+  pushSubscriptions       PushSubscription[]
 }
 
 model Session {
@@ -190,6 +193,8 @@ model Appointment {
 
   @@index([startAt, endAt])
   @@index([status])
+  @@index([checkedInAt, id])
+  @@index([checkInBusinessDate, checkedInAt, id])
   @@unique([customerId, checkInBusinessDate])
 }
 
@@ -379,5 +384,171 @@ model CheckinRewardClaim {
   @@index([customerPhone])
   @@index([isRedeemed])
   @@index([createdAt])
+}
+
+// ==========================================
+// ADMIN NOTIFICATION SUBSYSTEM
+// ==========================================
+
+enum OutboxStatus {
+  PENDING
+  CLAIMED
+  PROCESSED
+  FAILED
+}
+
+enum NotificationCategory {
+  APPOINTMENT
+  SECURITY
+  SYSTEM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum PushDeliveryStatus {
+  PENDING
+  CLAIMED
+  ACCEPTED
+  RETRY
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+model NotificationOutbox {
+  id               String       @id @default(uuid()) @db.Uuid
+  eventType        String       @db.VarChar(100)
+  deduplicationKey String       @unique @db.VarChar(255)
+  payload          Json
+  status           OutboxStatus @default(PENDING)
+  retryCount       Int          @default(0)
+  maxRetries       Int          @default(3)
+  lastError        String?      @db.Text
+  scheduledAt      DateTime     @default(now())
+  claimedAt        DateTime?
+  claimExpiresAt   DateTime?
+  processedAt      DateTime?
+  failedAt         DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  notification     Notification?
+
+  @@index([status, scheduledAt, createdAt])
+  @@index([status, claimExpiresAt])
+  @@index([status, processedAt])
+  @@index([status, failedAt])
+}
+
+model Notification {
+  id             String                  @id @default(uuid()) @db.Uuid
+  outboxId       String?                 @unique @db.Uuid
+  eventType      String                  @db.VarChar(100)
+  category       NotificationCategory
+  title          String                  @db.VarChar(255)
+  body           String                  @db.Text
+  entityType     String?                 @db.VarChar(50)
+  entityId       String?                 @db.Uuid
+  metadata       Json?
+  escalatedAt    DateTime?
+  createdAt      DateTime                @default(now())
+
+  outbox         NotificationOutbox?     @relation(fields: [outboxId], references: [id], onDelete: SetNull)
+  recipients     NotificationRecipient[]
+  pushDeliveries PushDelivery[]
+
+  @@index([category, createdAt])
+  @@index([category, escalatedAt, createdAt])
+  @@index([createdAt])
+}
+
+model NotificationRecipient {
+  id             String       @id @default(uuid()) @db.Uuid
+  notificationId String       @db.Uuid
+  adminUserId    String       @db.Uuid
+  isRead         Boolean      @default(false)
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  adminUser      AdminUser    @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@unique([notificationId, adminUserId])
+  @@index([adminUserId, isRead, createdAt])
+  @@index([adminUserId, createdAt])
+}
+
+model NotificationPreference {
+  id              String               @id @default(uuid()) @db.Uuid
+  adminUserId     String               @db.Uuid
+  category        NotificationCategory
+  inAppEnabled    Boolean              @default(true)
+  pushEnabled     Boolean              @default(true)
+  quietHoursStart String?              @db.VarChar(5)
+  quietHoursEnd   String?              @db.VarChar(5)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  adminUser       AdminUser            @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@unique([adminUserId, category])
+}
+
+model PushSubscription {
+  id              String             @id @default(uuid()) @db.Uuid
+  adminUserId     String             @db.Uuid
+  endpoint        String             @unique @db.Text
+  p256dh          String             @db.Text
+  auth            String             @db.Text
+  userAgent       String?            @db.Text
+  deviceLabel     String?            @db.VarChar(100)
+  status          SubscriptionStatus @default(ACTIVE)
+  lastDeliveredAt DateTime?
+  revokedAt       DateTime?
+  expiredAt       DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  adminUser       AdminUser          @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  deliveries      PushDelivery[]
+
+  @@index([adminUserId, status])
+  @@index([status, revokedAt])
+  @@index([status, expiredAt])
+}
+
+model PushDelivery {
+  id                 String             @id @default(uuid()) @db.Uuid
+  notificationId     String             @db.Uuid
+  pushSubscriptionId String             @db.Uuid
+  status             PushDeliveryStatus @default(PENDING)
+  claimToken         String?            @db.Uuid
+  attemptCount       Int                @default(0)
+  maxAttempts        Int                @default(3)
+  nextAttemptAt      DateTime?          @default(now())
+  expiresAt          DateTime?
+  lastAttemptAt      DateTime?
+  acceptedAt         DateTime?
+  finalizedAt        DateTime?
+  claimedAt          DateTime?
+  claimExpiresAt     DateTime?
+  responseStatusCode Int?
+  lastError          String?            @db.Text
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  notification       Notification       @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  pushSubscription   PushSubscription   @relation(fields: [pushSubscriptionId], references: [id], onDelete: Restrict)
+
+  @@unique([notificationId, pushSubscriptionId])
+  @@index([status, nextAttemptAt])
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([status, claimExpiresAt])
+  @@index([pushSubscriptionId, createdAt])
+  @@index([status, finalizedAt])
 }
 

@@ -7,6 +7,7 @@ import { fetchApi } from "../../../lib/api-client";
 import { CURRENT_TOS_VERSION, CURRENT_TOS_EFFECTIVE_DATE } from "../../../lib/constants/policies";
 import { format, parseISO, startOfToday } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
+import { Check, AlertCircle, Minus, Plus } from "lucide-react";
 
 import { Stepper } from "./_components/Stepper";
 import { StepHeader } from "./_components/StepHeader";
@@ -78,6 +79,17 @@ export default function BookingPage() {
   const [partySize, setPartySize] = React.useState<number>(1);
   const [guests, setGuests] = React.useState<GuestSelection[]>([{ guestIndex: 1, services: [] }]);
   const [activeGuestTab, setActiveGuestTab] = React.useState<number>(1);
+  const [selectedCategoryId, setSelectedCategoryId] = React.useState<string>("ALL");
+
+  const categoriesWithServices = React.useMemo(() => {
+    return categories.filter(cat => cat.services && cat.services.length > 0);
+  }, [categories]);
+
+  const visibleCategories = React.useMemo(() => {
+    if (selectedCategoryId === "ALL") return categoriesWithServices;
+    const filtered = categoriesWithServices.filter(cat => cat.id === selectedCategoryId);
+    return filtered.length > 0 ? filtered : categoriesWithServices;
+  }, [categoriesWithServices, selectedCategoryId]);
   
   const [selectedDateStr, setSelectedDateStr] = React.useState<string>(() => {
     try {
@@ -86,7 +98,7 @@ export default function BookingPage() {
       return format(startOfToday(), 'yyyy-MM-dd');
     }
   });
-  const [availableSlots, setAvailableSlots] = React.useState<string[]>([]);
+  const [availableSlots, setAvailableSlots] = React.useState<Array<{ time: string; available: boolean }>>([]);
   const [isLoadingSlots, setIsLoadingSlots] = React.useState(false);
   const [selectedSlotUtc, setSelectedSlotUtc] = React.useState<string | null>(null);
   
@@ -112,7 +124,8 @@ export default function BookingPage() {
     setToastMessage(message);
     toastTimeoutRef.current = setTimeout(() => {
       setToastMessage(null);
-    }, 2800);
+      setGlobalError(null);
+    }, 4000);
   };
 
   React.useEffect(() => {
@@ -146,7 +159,11 @@ export default function BookingPage() {
           setSelectedDateStr(formatInTimeZone(new Date(), settings.timezone, 'yyyy-MM-dd'));
         }
       })
-      .catch(err => setGlobalError((err as Error).message))
+      .catch(err => {
+        const errorMsg = (err as Error).message;
+        setGlobalError(errorMsg);
+        showToast(errorMsg);
+      })
       .finally(() => setIsLoadingInitial(false));
   }, []);
 
@@ -155,24 +172,31 @@ export default function BookingPage() {
   const isStep1Valid = guests.every(g => g.services.length > 0) && guests.length === partySize && partySize <= maxCapacity;
   const isStep2Valid = !!selectedSlotUtc;
 
+  const getStep1ErrorMessage = () => {
+    const totalServices = guests.reduce((sum, g) => sum + g.services.length, 0);
+    if (totalServices === 0) {
+      return "Please select at least one service to continue.";
+    }
+    const guestWithoutService = guests.find(g => g.services.length === 0);
+    return `Please select a service for Guest ${guestWithoutService?.guestIndex || 1} to continue.`;
+  };
+
   const handleContinueStep = () => {
+    if (!isStep1Valid) {
+      showToast(getStep1ErrorMessage());
+      if (step > 1) setStep(1);
+      return;
+    }
+
+    if (step >= 2 && !isStep2Valid) {
+      showToast("Please select an appointment time slot to continue.");
+      if (step > 2) setStep(2);
+      return;
+    }
+
     if (step === 1) {
-      if (!isStep1Valid) {
-        const totalServices = guests.reduce((sum, g) => sum + g.services.length, 0);
-        if (totalServices === 0) {
-          showToast("Please select at least one service to continue.");
-        } else {
-          const guestWithoutService = guests.find(g => g.services.length === 0);
-          showToast(`Please select a service for Guest ${guestWithoutService?.guestIndex || 1} to continue.`);
-        }
-        return;
-      }
       setStep(2);
     } else if (step === 2) {
-      if (!isStep2Valid) {
-        showToast("Please select an appointment time slot to continue.");
-        return;
-      }
       setStep(3);
     } else if (step === 3) {
       if (!validateStep3()) {
@@ -191,6 +215,10 @@ export default function BookingPage() {
       setAvailableSlots([]);
       setSelectedSlotUtc(null);
       setGlobalError(null);
+    } else if (!isStep1Valid) {
+      setIsLoadingSlots(false);
+      setAvailableSlots([]);
+      setSelectedSlotUtc(null);
     }
   }
 
@@ -207,18 +235,51 @@ export default function BookingPage() {
         }))
       };
 
-      fetchApi(`/api/public/availability`, {
+      type AvailabilityResponse =
+        | Array<string | { time: string; available: boolean }>
+        | {
+            availableSlots?: string[];
+            fullSlots?: string[];
+            slots?: Array<{ time: string; available: boolean }>;
+          };
+
+      fetchApi<AvailabilityResponse>(`/api/public/availability`, {
         method: 'POST',
         body: JSON.stringify(payload)
       })
         .then(data => {
           if (!ignore) {
-            setAvailableSlots(data as string[]);
+            let nextSlots: Array<{ time: string; available: boolean }> = [];
+            if (Array.isArray(data)) {
+              nextSlots = data.map(item =>
+                typeof item === 'string'
+                  ? { time: item, available: true }
+                  : { time: item.time, available: Boolean(item.available) }
+              );
+            } else if (data && typeof data === 'object') {
+              if (Array.isArray(data.slots)) {
+                nextSlots = data.slots;
+              } else if (Array.isArray(data.availableSlots)) {
+                const av = new Set(data.availableSlots as string[]);
+                const full = Array.isArray(data.fullSlots) ? (data.fullSlots as string[]) : [];
+                const all = Array.from(new Set([...data.availableSlots, ...full])).sort();
+                nextSlots = all.map(t => ({ time: t, available: av.has(t) }));
+              }
+            }
+
+            setAvailableSlots(nextSlots);
+            setSelectedSlotUtc(prev => {
+              if (!prev) return null;
+              const match = nextSlots.find(s => s.time === prev);
+              return match && match.available ? prev : null;
+            });
           }
         })
         .catch(err => {
           if (!ignore) {
-            setGlobalError((err as Error).message);
+            const errorMsg = (err as Error).message;
+            setGlobalError(errorMsg);
+            showToast(errorMsg);
           }
         })
         .finally(() => {
@@ -299,7 +360,21 @@ export default function BookingPage() {
   };
 
   const submitBooking = async () => {
-    if (!isStep1Valid || !isStep2Valid || !validateStep3()) return;
+    if (!isStep1Valid) {
+      showToast(getStep1ErrorMessage());
+      setStep(1);
+      return;
+    }
+    if (!isStep2Valid) {
+      showToast("Please select an appointment time slot to continue.");
+      setStep(2);
+      return;
+    }
+    if (!validateStep3()) {
+      showToast("Please enter your name and a valid phone number.");
+      setStep(3);
+      return;
+    }
 
     if (!acceptedTerms) {
       setTermsError("You must review and agree to the Terms of Service to confirm your appointment.");
@@ -333,12 +408,16 @@ export default function BookingPage() {
     } catch (err: unknown) {
       const msg = (err as Error).message;
       if (msg.includes("time slot is no longer available") || msg.includes("just taken") || msg.includes("Conflict")) {
-        setGlobalError("Sorry, that time slot was just taken. Please choose another time.");
+        const errorMsg = "Sorry, that time slot was just taken. Please choose another time.";
+        setGlobalError(errorMsg);
+        showToast(errorMsg);
         setStep(2);
         setSelectedSlotUtc(null);
         // refresh availability would happen if we trigger a re-fetch, but let's just let the user pick another date or it stays empty until they click.
       } else {
-        setGlobalError(msg || "Something went wrong on our end. We're working on it, please try again later.");
+        const fallbackMsg = "Something went wrong on our end. We're working on it, please try again later.";
+        setGlobalError(msg || fallbackMsg);
+        showToast(msg || fallbackMsg);
       }
       idempotencyKeyRef.current = crypto.randomUUID();
     } finally {
@@ -369,32 +448,34 @@ export default function BookingPage() {
 
   if (success) {
     return (
-      <div className="py-12 md:py-24 max-w-2xl mx-auto px-4">
-        <div className="bg-white p-8 sm:p-12 rounded-3xl text-center">
-          <div className="w-16 h-16 bg-m3-primary-container text-primary rounded-full flex items-center justify-center text-3xl mx-auto mb-6 font-bold">✓</div>
-          <h1 className="text-3xl sm:text-4xl font-sans font-bold text-primary mb-4 tracking-tight">Booking Confirmed!</h1>
-          <p className="text-muted mb-8 text-base sm:text-lg">Thank you, {customerName}. We look forward to seeing you.</p>
-          
-          <div className="bg-m3-surface-container p-6 rounded-2xl mb-8 text-left inline-block w-full">
-            <div className="flex justify-between items-center border-b border-white/60 pb-3 mb-3">
-              <span className="text-muted text-sm">Date & Time</span>
-              <span className="font-bold text-foreground text-sm sm:text-base">
+      <div className="py-12 md:py-20 max-w-xl mx-auto px-4">
+        <div className="bg-white border border-[#E6DDD2] p-7 sm:p-10 rounded-lg text-center">
+          <div className="w-12 h-12 bg-[#261C19] text-white rounded-lg flex items-center justify-center mx-auto mb-5">
+            <Check className="w-6 h-6 stroke-[2.5]" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-[#261C19] mb-2 tracking-tight">Booking Confirmed!</h1>
+          <p className="text-[#786C65] mb-7 text-sm sm:text-base">Thank you, {customerName}. We look forward to seeing you.</p>
+
+          <div className="border-y border-[#E6DDD2] divide-y divide-[#EFEAE2] mb-7 text-left w-full">
+            <div className="flex justify-between items-center py-3 gap-4">
+              <span className="text-[#786C65] text-sm">Date & Time</span>
+              <span className="font-semibold text-[#261C19] text-sm sm:text-base text-right">
                 {selectedSlotUtc ? `${formatInTimeZone(parseISO(selectedSlotUtc), businessSettings.timezone, 'MMM do, yyyy @ h:mm a')} (${businessSettings.timezone.replace('_', ' ')})` : ''}
               </span>
             </div>
-            <div className="flex justify-between items-center border-b border-white/60 pb-3 mb-3">
-              <span className="text-muted text-sm">Party Size</span>
-              <span className="font-bold text-foreground text-sm sm:text-base">{partySize} {partySize > 1 ? 'Guests' : 'Guest'}</span>
+            <div className="flex justify-between items-center py-3 gap-4">
+              <span className="text-[#786C65] text-sm">Party Size</span>
+              <span className="font-semibold text-[#261C19] text-sm sm:text-base">{partySize} {partySize > 1 ? 'Guests' : 'Guest'}</span>
             </div>
-            <div className="flex justify-between items-center pt-1">
-              <span className="text-muted text-sm">Total Price</span>
-              <span className="font-bold text-primary text-xl sm:text-2xl">${totalPrice}</span>
+            <div className="flex justify-between items-center py-3 gap-4">
+              <span className="text-[#786C65] text-sm">Total Price</span>
+              <span className="font-bold text-[#261C19] text-lg sm:text-xl tabular-nums">${totalPrice}</span>
             </div>
           </div>
-          
-          <button 
-            onClick={() => router.push('/')} 
-            className="bg-primary text-white px-8 py-4 rounded-full font-bold hover:bg-primary-hover active:scale-[0.99] transition-all"
+
+          <button
+            onClick={() => router.push('/')}
+            className="w-full sm:w-auto bg-[#261C19] text-white px-7 py-3 rounded-lg font-semibold text-sm hover:bg-[#382A25] transition-colors cursor-pointer"
           >
             Back to Home
           </button>
@@ -404,287 +485,14 @@ export default function BookingPage() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 md:py-10 min-h-screen pb-28 lg:pb-12 min-w-0">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 min-h-screen pb-28 lg:pb-14 min-w-0">
       <Stepper currentStep={step} />
 
-      {globalError && (
-        <div className="mb-6 max-w-6xl mx-auto">
-          <div className="bg-red-50 text-error p-4 rounded-2xl flex items-start" role="alert" aria-live="assertive">
-            <span className="mr-3 mt-0.5">⚠️</span>
-            <p className="text-sm font-semibold">{globalError}</p>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 max-w-6xl mx-auto w-full min-w-0">
-        <div className="flex-1 min-w-0 w-full">
-          {/* STEP 1: SERVICES */}
-          <div className={`transition-all duration-500 ${step === 1 ? 'block' : 'hidden'}`}>
-            <div className="bg-white rounded-3xl overflow-hidden w-full">
-              <StepHeader 
-                stepNum={1} 
-                title="Select Services" 
-                subtitle="Choose the services you'd like to book. You can add multiple guests and services." 
-              />
-              <div className="p-4 sm:p-6 md:p-8">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-m3-surface-container p-4 rounded-2xl mb-6 sm:mb-8 gap-3">
-                  <div>
-                    <span className="font-bold text-foreground block text-sm sm:text-base">How many people?</span>
-                    <span className="text-xs text-muted block mt-0.5">
-                      Maximum {maxCapacity} {maxCapacity > 1 ? 'guests' : 'guest'} per appointment
-                    </span>
-                  </div>
-                  <div className="flex items-center bg-white rounded-full p-1 self-start sm:self-auto">
-                    <button 
-                      type="button"
-                      onClick={() => handlePartySizeChange(-1)} 
-                      className="w-9 h-9 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-primary flex items-center justify-center font-bold text-base disabled:opacity-30 transition-colors" 
-                      disabled={partySize <= 1}
-                      aria-label="Decrease party size"
-                    >
-                      -
-                    </button>
-                    <span className="px-4 font-bold text-primary min-w-[2.5rem] text-center text-sm sm:text-base">
-                      {partySize}
-                    </span>
-                    <button 
-                      type="button"
-                      onClick={() => handlePartySizeChange(1)} 
-                      className="w-9 h-9 rounded-full bg-m3-surface-container hover:bg-m3-surface-container-high text-primary flex items-center justify-center font-bold text-base disabled:opacity-30 transition-colors" 
-                      disabled={partySize >= maxCapacity}
-                      aria-label="Increase party size"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-
-                <GuestTabs 
-                  partySize={partySize} 
-                  activeGuestIndex={activeGuestTab} 
-                  setActiveGuestIndex={setActiveGuestTab} 
-                  guestStatuses={guests.reduce((acc, g) => ({ ...acc, [g.guestIndex]: g.services.length > 0 }), {})} 
-                />
-
-                <div className="space-y-8 animate-in fade-in duration-300">
-                  {categories.filter(cat => cat.services && cat.services.length > 0).map(cat => (
-                    <div key={cat.id}>
-                      <h3 className="font-bold text-muted uppercase tracking-wider text-xs mb-3 sm:mb-4">{cat.name}</h3>
-                      <div className="grid grid-cols-2 gap-2 sm:gap-4">
-                        {cat.services.map(svc => {
-                          const activeGuest = guests.find(g => g.guestIndex === activeGuestTab);
-                          const isSelected = activeGuest?.services.some(s => s.id === svc.id) || false;
-                          return (
-                            <ServiceCard 
-                              key={svc.id} 
-                              service={svc} 
-                              isSelected={isSelected} 
-                              onToggle={() => toggleServiceForGuest(activeGuestTab, svc)} 
-                            />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* STEP 2: DATE & TIME */}
-          <div className={`transition-all duration-500 ${step === 2 ? 'block' : 'hidden'}`}>
-            <div className="bg-white rounded-3xl overflow-hidden w-full">
-              <StepHeader stepNum={2} title="Date & Time" subtitle="Pick a date and choose an available time slot." />
-              <div className="p-4 sm:p-6 md:p-8 min-w-0 w-full">
-                <DatePicker 
-                  startDate={parseISO(salonTodayStr)} 
-                  selectedDateStr={selectedDateStr} 
-                  onSelectDate={(d) => { setSelectedDateStr(d); setSelectedSlotUtc(null); }} 
-                  maxAdvanceDays={businessSettings.maxAdvanceBookingDays}
-                />
-
-                <div className="mt-8 pt-2 min-w-0 w-full">
-                  <div className="h-1 rounded-full bg-m3-surface-container mb-6" />
-                  {isLoadingSlots ? (
-                    <div className="flex justify-center items-center py-12">
-                      <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin mr-3"></div>
-                      <span className="text-muted text-sm font-medium">Finding available times...</span>
-                    </div>
-                  ) : availableSlots.length > 0 ? (
-                    <TimeSlotGrid 
-                      slots={availableSlots} 
-                      selectedSlotUtc={selectedSlotUtc} 
-                      onSelectSlot={setSelectedSlotUtc} 
-                      timezone={businessSettings.timezone}
-                    />
-                  ) : (
-                    <div className="bg-m3-surface-container text-primary p-6 rounded-2xl text-center text-sm font-semibold" role="alert">
-                      No available times for this date. Please try another day.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* STEP 3: DETAILS */}
-          <div className={`transition-all duration-500 ${step === 3 ? 'block' : 'hidden'}`}>
-            <div className="bg-white rounded-3xl overflow-hidden w-full">
-              <StepHeader stepNum={3} title="Your Details" subtitle="Let us know who we are expecting." />
-              <div className="p-4 sm:p-6 md:p-8">
-                <div className="space-y-5">
-                  <div>
-                    <label htmlFor="booking-customer-name" className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-                      Full Name <span className="text-error">*</span>
-                    </label>
-                    <input 
-                      id="booking-customer-name"
-                      name="customerName"
-                      type="text" 
-                      placeholder="e.g. Jane Doe"
-                      value={customerName} 
-                      onChange={e => { setCustomerName(e.target.value); if (formErrors.name) setFormErrors(prev => ({...prev, name: undefined})); }} 
-                      className={`w-full px-4 py-3.5 rounded-2xl bg-m3-surface-container text-foreground placeholder:text-muted/50 focus:outline-none focus:ring-2 transition-all font-medium text-sm sm:text-base ${
-                        formErrors.name ? 'bg-red-50 text-error focus:ring-error/30' : 'focus:ring-primary/20'
-                      }`}
-                    />
-                    {formErrors.name && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.name}</p>}
-                  </div>
-                  <div>
-                    <label htmlFor="booking-customer-phone" className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-                      Phone Number <span className="text-error">*</span>
-                    </label>
-                    <input 
-                      id="booking-customer-phone"
-                      name="customerPhone"
-                      type="tel" 
-                      placeholder="e.g. (555) 123-4567"
-                      value={customerPhone} 
-                      onChange={handlePhoneChange} 
-                      maxLength={14}
-                      className={`w-full px-4 py-3.5 rounded-2xl bg-m3-surface-container text-foreground placeholder:text-muted/50 focus:outline-none focus:ring-2 transition-all font-medium text-sm sm:text-base ${
-                        formErrors.phone ? 'bg-red-50 text-error focus:ring-error/30' : 'focus:ring-primary/20'
-                      }`}
-                    />
-                    {formErrors.phone && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.phone}</p>}
-                  </div>
-                  <div>
-                    <label htmlFor="booking-customer-notes" className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-                      Notes & Special Requests <span className="text-muted/70 font-normal">(Optional)</span>
-                    </label>
-                    <textarea 
-                      id="booking-customer-notes"
-                      name="notes"
-                      placeholder="e.g. Allergies, gentle handling, etc."
-                      value={notes} 
-                      onChange={e => setNotes(e.target.value)} 
-                      rows={4}
-                      className="w-full px-4 py-3.5 rounded-2xl bg-m3-surface-container text-foreground placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium text-sm sm:text-base resize-none"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* STEP 4: REVIEW */}
-          <div className={`transition-all duration-500 ${step === 4 ? 'block' : 'hidden'}`}>
-            <ReviewTicket 
-              guests={guests} 
-              partySize={partySize} 
-              selectedSlotUtc={selectedSlotUtc}
-              customerName={customerName}
-              customerPhone={customerPhone}
-              notes={notes}
-              totalPrice={totalPrice}
-              maxDuration={totalDuration}
-              timezone={businessSettings.timezone}
-              onEditStep={setStep}
-            />
-            <div className="mt-4 sm:mt-6 space-y-4">
-              {/* Mandatory Terms of Service Agreement Checkbox */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-m3-surface-container border border-default/50 space-y-2">
-                <label 
-                  htmlFor="booking-terms-checkbox"
-                  className="flex items-start gap-3.5 cursor-pointer select-none"
-                >
-                  <input
-                    id="booking-terms-checkbox"
-                    type="checkbox"
-                    checked={acceptedTerms}
-                    onChange={(e) => {
-                      setAcceptedTerms(e.target.checked);
-                      if (e.target.checked && termsError) setTermsError(null);
-                    }}
-                    aria-required="true"
-                    aria-invalid={!!termsError}
-                    aria-describedby={termsError ? "booking-terms-error" : undefined}
-                    className="mt-0.5 w-5 h-5 rounded text-primary focus:ring-2 focus:ring-primary/20 accent-primary cursor-pointer shrink-0"
-                  />
-                  <span className="text-xs sm:text-sm text-foreground leading-relaxed">
-                    I have reviewed and agree to the{" "}
-                    <Link 
-                      href="/terms" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-primary underline hover:text-primary-hover font-semibold focus:outline-none focus:ring-1 focus:ring-primary rounded-sm"
-                    >
-                      Terms of Service
-                    </Link>{" "}
-                    <span className="text-[11px] text-muted block sm:inline">
-                      (Version: {CURRENT_TOS_VERSION} &bull; Effective: {CURRENT_TOS_EFFECTIVE_DATE})
-                    </span>{" "}
-                    and acknowledge the{" "}
-                    <Link 
-                      href="/privacy" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-primary underline hover:text-primary-hover font-semibold focus:outline-none focus:ring-1 focus:ring-primary rounded-sm"
-                    >
-                      Privacy Policy
-                    </Link>
-                    .
-                  </span>
-                </label>
-                {termsError && (
-                  <p 
-                    id="booking-terms-error"
-                    role="alert"
-                    className="text-xs font-semibold text-red-500 pl-8.5 animate-in fade-in"
-                  >
-                    {termsError}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-row items-center justify-between gap-3">
-                <button 
-                  type="button"
-                  onClick={() => setStep(3)} 
-                  disabled={isSubmitting}
-                  className="px-5 sm:px-7 py-3 sm:py-3.5 rounded-full font-bold text-primary bg-m3-surface-container hover:bg-m3-surface-container-high active:scale-[0.99] transition-all text-xs sm:text-base text-center shrink-0 cursor-pointer"
-                >
-                  Back
-                </button>
-                <button 
-                  type="button"
-                  onClick={submitBooking}
-                  disabled={isSubmitting}
-                  className="flex-1 sm:flex-initial sm:px-9 py-3 sm:py-3.5 rounded-full font-bold text-white bg-primary hover:bg-primary-hover active:scale-[0.99] transition-all flex justify-center items-center text-xs sm:text-base cursor-pointer shadow-none"
-                >
-                  {isSubmitting ? (
-                    <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></div> Confirming...</>
-                  ) : 'Confirm Appointment'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* SIDEBAR SUMMARY (Desktop only, visible in Steps 1-3) */}
+      <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 w-full min-w-0">
+        {/* SIDEBAR SUMMARY (Desktop only, visible in Steps 1-3, placed on the left) */}
         {step < 4 && (
-          <div className="hidden lg:block w-full lg:w-80 flex-shrink-0">
-            <BookingSummary 
+          <div className="hidden lg:block w-full lg:w-80 xl:w-[340px] flex-shrink-0">
+            <BookingSummary
               step={step}
               guests={guests}
               totalPrice={totalPrice}
@@ -692,28 +500,330 @@ export default function BookingPage() {
               selectedDate={step >= 2 && selectedDateStr ? format(parseISO(selectedDateStr), 'MMM do, yyyy') : null}
               selectedTime={step >= 2 && selectedSlotUtc ? formatInTimeZone(parseISO(selectedSlotUtc), businessSettings.timezone, 'h:mm a') : null}
               onRemoveService={removeServiceForGuest}
+              onSelectGuestTab={setActiveGuestTab}
               continueLabel={step === 1 ? 'Continue to Date' : step === 2 ? 'Continue to Details' : 'Review Appointment'}
-              isContinueDisabled={
-                (step === 1 && !isStep1Valid) || 
-                (step === 2 && !isStep2Valid)
-              }
+              isContinueDisabled={!isStep1Valid || (step >= 2 && !isStep2Valid)}
               onContinue={handleContinueStep}
+              onBack={() => setStep(step - 1)}
             />
-            {step > 1 && (
-              <button 
-                onClick={() => setStep(step - 1)} 
-                className="w-full mt-4 py-3 text-sm font-bold text-muted hover:text-primary transition-colors text-center"
-              >
-                ← Back to previous step
-              </button>
-            )}
           </div>
         )}
+
+        <div className="flex-1 min-w-0 w-full">
+          {/* STEP 1: SERVICES */}
+          <div className={step === 1 ? 'block' : 'hidden'}>
+            <StepHeader
+              stepNum={1}
+              title="Select Services"
+            />
+
+            {/* Party size inline row */}
+            <div className="flex items-center justify-between gap-4 pb-5 mb-6 border-b border-[#EFEAE2]">
+              <div>
+                <span className="font-medium text-[#261C19] block text-sm sm:text-base">How many people?</span>
+                <span className="text-xs text-[#786C65] block mt-0.5">
+                  Maximum {maxCapacity} {maxCapacity > 1 ? 'guests' : 'guest'} per appointment
+                </span>
+              </div>
+              <div className="inline-flex items-center border border-[#E6DDD2] bg-white rounded-md overflow-hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handlePartySizeChange(-1)}
+                  className="w-8 h-8 hover:bg-[#FAF6F0] text-[#261C19] flex items-center justify-center disabled:opacity-30 transition-colors cursor-pointer border-r border-[#E6DDD2]"
+                  disabled={partySize <= 1}
+                  aria-label="Decrease party size"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-3.5 font-semibold text-[#261C19] min-w-[2.25rem] text-center text-sm tabular-nums">
+                  {partySize}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handlePartySizeChange(1)}
+                  className="w-8 h-8 hover:bg-[#FAF6F0] text-[#261C19] flex items-center justify-center disabled:opacity-30 transition-colors cursor-pointer border-l border-[#E6DDD2]"
+                  disabled={partySize >= maxCapacity}
+                  aria-label="Increase party size"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <GuestTabs
+              partySize={partySize}
+              activeGuestIndex={activeGuestTab}
+              setActiveGuestIndex={setActiveGuestTab}
+              guests={guests}
+              guestStatuses={guests.reduce((acc, g) => ({ ...acc, [g.guestIndex]: g.services.length > 0 }), {})}
+            />
+
+            {/* Category Filter Pills (Compact, single line, horizontal scroll on mobile) */}
+            {categoriesWithServices.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filter services by category"
+                className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar scroll-smooth py-1 mb-6 -mx-4 px-4 sm:mx-0 sm:px-0"
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    setSelectedCategoryId("ALL");
+                    e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+                  }}
+                  aria-pressed={selectedCategoryId === "ALL"}
+                  className={`shrink-0 inline-flex items-center justify-center rounded-md px-3 sm:px-3.5 py-1.5 min-h-[32px] text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer focus:outline-none select-none active:scale-[0.98] ${
+                    selectedCategoryId === "ALL"
+                      ? "bg-[#261C19] text-[#FFFCF8] border border-[#261C19] shadow-xs"
+                      : "bg-[#FFFCF8] text-[#382A25] border border-[#E6DDD2] hover:border-[#D97706] hover:text-[#B45309] hover:bg-[#FAF6F0]"
+                  }`}
+                >
+                  All
+                </button>
+
+                {categoriesWithServices.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={(e) => {
+                      setSelectedCategoryId(cat.id);
+                      e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+                    }}
+                    aria-pressed={selectedCategoryId === cat.id}
+                    className={`shrink-0 inline-flex items-center justify-center rounded-md px-3 sm:px-3.5 py-1.5 min-h-[32px] text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer focus:outline-none select-none active:scale-[0.98] ${
+                      selectedCategoryId === cat.id
+                        ? "bg-[#261C19] text-[#FFFCF8] border border-[#261C19] shadow-xs"
+                        : "bg-[#FFFCF8] text-[#382A25] border border-[#E6DDD2] hover:border-[#D97706] hover:text-[#B45309] hover:bg-[#FAF6F0]"
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-8 animate-in fade-in duration-300">
+              {visibleCategories.map(cat => (
+                <div key={cat.id}>
+                  <h3 className="font-semibold text-[#261C19] text-sm pb-2 mb-2.5 border-b border-[#EFEAE2]">
+                    {cat.name}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                    {cat.services.map(svc => {
+                      const activeGuest = guests.find(g => g.guestIndex === activeGuestTab);
+                      const isSelected = activeGuest?.services.some(s => s.id === svc.id) || false;
+                      return (
+                        <ServiceCard
+                          key={svc.id}
+                          service={svc}
+                          isSelected={isSelected}
+                          onToggle={() => toggleServiceForGuest(activeGuestTab, svc)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* STEP 2: DATE & TIME */}
+          <div className={step === 2 ? 'block' : 'hidden'}>
+            <StepHeader stepNum={2} title="Date & Time" />
+            <div className="min-w-0 w-full">
+              <DatePicker
+                startDate={parseISO(salonTodayStr)}
+                selectedDateStr={selectedDateStr}
+                onSelectDate={(d) => { setSelectedDateStr(d); setSelectedSlotUtc(null); }}
+                maxAdvanceDays={businessSettings.maxAdvanceBookingDays}
+              />
+
+              <div className="mt-7 pt-6 border-t border-[#E6DDD2] min-w-0 w-full">
+                {isLoadingSlots ? (
+                  <div className="flex justify-center items-center py-12">
+                    <div className="w-5 h-5 border-2 border-[#261C19]/20 border-t-[#261C19] rounded-full animate-spin mr-3"></div>
+                    <span className="text-[#786C65] text-sm font-medium">Finding available times...</span>
+                  </div>
+                ) : availableSlots.length > 0 ? (
+                  <TimeSlotGrid
+                    slots={availableSlots}
+                    selectedSlotUtc={selectedSlotUtc}
+                    onSelectSlot={setSelectedSlotUtc}
+                    timezone={businessSettings.timezone}
+                  />
+                ) : (
+                  <div className="border border-[#E6DDD2] bg-white text-[#786C65] p-5 rounded-md text-center text-sm font-medium" role="alert">
+                    No available times for this date. Please try another day.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* STEP 3: DETAILS */}
+          <div className={step === 3 ? 'block' : 'hidden'}>
+            <StepHeader stepNum={3} title="Your Details" />
+            <div className="space-y-5 max-w-2xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                <div>
+                  <label htmlFor="booking-customer-name" className="block text-sm font-medium text-[#261C19] mb-1.5">
+                    Full name <span className="text-error">*</span>
+                  </label>
+                  <input
+                    id="booking-customer-name"
+                    name="customerName"
+                    type="text"
+                    placeholder="e.g. Jane Doe"
+                    value={customerName}
+                    onChange={e => { setCustomerName(e.target.value); if (formErrors.name) setFormErrors(prev => ({...prev, name: undefined})); }}
+                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white border text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:ring-2 transition-colors text-sm sm:text-base ${
+                      formErrors.name
+                        ? 'border-error focus:border-error focus:ring-error/15'
+                        : 'border-[#D8CFC4] focus:border-[#261C19] focus:ring-[#261C19]/10'
+                    }`}
+                  />
+                  {formErrors.name && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.name}</p>}
+                </div>
+
+                <div>
+                  <label htmlFor="booking-customer-phone" className="block text-sm font-medium text-[#261C19] mb-1.5">
+                    Phone number <span className="text-error">*</span>
+                  </label>
+                  <input
+                    id="booking-customer-phone"
+                    name="customerPhone"
+                    type="tel"
+                    placeholder="e.g. (555) 123-4567"
+                    value={customerPhone}
+                    onChange={handlePhoneChange}
+                    maxLength={14}
+                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white border text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:ring-2 transition-colors text-sm sm:text-base ${
+                      formErrors.phone
+                        ? 'border-error focus:border-error focus:ring-error/15'
+                        : 'border-[#D8CFC4] focus:border-[#261C19] focus:ring-[#261C19]/10'
+                    }`}
+                  />
+                  {formErrors.phone && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.phone}</p>}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="booking-customer-notes" className="block text-sm font-medium text-[#261C19] mb-1.5">
+                  Notes &amp; special requests <span className="text-[#786C65] font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  id="booking-customer-notes"
+                  name="notes"
+                  placeholder="Allergies, preferred technician, gentle handling, etc."
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  rows={4}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D8CFC4] text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:border-[#261C19] focus:ring-2 focus:ring-[#261C19]/10 transition-colors text-sm sm:text-base resize-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* STEP 4: REVIEW */}
+          <div className={step === 4 ? 'block' : 'hidden'}>
+            <div className="max-w-2xl w-full">
+              <ReviewTicket
+                guests={guests}
+                partySize={partySize}
+                selectedSlotUtc={selectedSlotUtc}
+                customerName={customerName}
+                customerPhone={customerPhone}
+                notes={notes}
+                totalPrice={totalPrice}
+                maxDuration={totalDuration}
+                timezone={businessSettings.timezone}
+                onEditStep={setStep}
+              />
+              <div className="mt-5 sm:mt-6 space-y-5">
+                {/* Mandatory Terms of Service Agreement Checkbox */}
+                <div className="space-y-2 py-1">
+                  <label
+                    htmlFor="booking-terms-checkbox"
+                    className="flex items-start gap-3 cursor-pointer select-none"
+                  >
+                    <input
+                      id="booking-terms-checkbox"
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => {
+                        setAcceptedTerms(e.target.checked);
+                        if (e.target.checked && termsError) setTermsError(null);
+                      }}
+                      aria-required="true"
+                      aria-invalid={!!termsError}
+                      aria-describedby={termsError ? "booking-terms-error" : undefined}
+                      className="mt-0.5 w-4 h-4 rounded-[4px] border-[#D0C6B9] text-[#261C19] focus:outline-none accent-[#261C19] cursor-pointer shrink-0"
+                    />
+                    <span className="text-xs sm:text-sm text-[#382A25] leading-relaxed">
+                      I have reviewed and agree to the{" "}
+                      <Link
+                        href="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#261C19] underline hover:text-[#B45309] font-semibold focus:outline-none rounded-sm"
+                      >
+                        Terms of Service
+                      </Link>{" "}
+                      <span className="text-[11px] text-[#786C65] block sm:inline">
+                        (Version: {CURRENT_TOS_VERSION} &bull; Effective: {CURRENT_TOS_EFFECTIVE_DATE})
+                      </span>{" "}
+                      and acknowledge the{" "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#261C19] underline hover:text-[#B45309] font-semibold focus:outline-none rounded-sm"
+                      >
+                        Privacy Policy
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                  {termsError && (
+                    <p
+                      id="booking-terms-error"
+                      role="alert"
+                      className="text-xs font-semibold text-error pl-7 animate-in fade-in"
+                    >
+                      {termsError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-row items-center justify-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    disabled={isSubmitting}
+                    className="px-5 sm:px-6 py-3 rounded-lg font-semibold text-[#261C19] bg-white border border-[#E6DDD2] hover:border-[#261C19] transition-colors text-xs sm:text-sm text-center shrink-0 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submitBooking}
+                    disabled={isSubmitting}
+                    className="px-6 sm:px-7 py-3 rounded-lg font-semibold text-white bg-[#261C19] hover:bg-[#382A25] transition-colors inline-flex justify-center items-center text-xs sm:text-sm cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></div> Confirming...</>
+                    ) : 'Confirm Appointment'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* MOBILE FLOATING SUMMARY & DRAWER (Mobile only, visible in Steps 1-3) */}
       {step < 4 && (
-        <MobileBookingSummary 
+        <MobileBookingSummary
           step={step}
           guests={guests}
           totalPrice={totalPrice}
@@ -721,32 +831,31 @@ export default function BookingPage() {
           selectedDate={step >= 2 && selectedDateStr ? format(parseISO(selectedDateStr), 'MMM do, yyyy') : null}
           selectedTime={step >= 2 && selectedSlotUtc ? formatInTimeZone(parseISO(selectedSlotUtc), businessSettings.timezone, 'h:mm a') : null}
           onRemoveService={removeServiceForGuest}
+          onSelectGuestTab={setActiveGuestTab}
           continueLabel={step === 1 ? 'Continue to Date' : step === 2 ? 'Continue to Details' : 'Review Appointment'}
-          isContinueDisabled={
-            (step === 1 && !isStep1Valid) || 
-            (step === 2 && !isStep2Valid)
-          }
+          isContinueDisabled={!isStep1Valid || (step >= 2 && !isStep2Valid)}
           onContinue={handleContinueStep}
           onBack={() => setStep(step - 1)}
         />
       )}
 
-      {/* Material 3 Center Screen Auto-Dismiss Warning Toast */}
-      {toastMessage && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none animate-in fade-in zoom-in-95 duration-200"
+      {/* Center Screen Popup Notification (Auto-Dismiss or Click to Dismiss) */}
+      {(toastMessage || globalError) && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none animate-in fade-in zoom-in-95 duration-200"
           role="alert"
           aria-live="assertive"
         >
-          <div 
-            onClick={() => setToastMessage(null)}
-            className="bg-[#1C1917]/95 text-white backdrop-blur-md px-6 py-4.5 rounded-3xl max-w-sm sm:max-w-md text-center flex items-center gap-3.5 pointer-events-auto cursor-pointer shadow-none border-0 transition-transform active:scale-95"
+          <div
+            onClick={() => {
+              setToastMessage(null);
+              setGlobalError(null);
+            }}
+            className="bg-[#261C19] text-white px-5 py-3.5 rounded-lg border border-[#382A25] max-w-sm sm:max-w-md flex items-center gap-3 pointer-events-auto cursor-pointer shadow-lg"
           >
-            <div className="w-8 h-8 rounded-full bg-primary/25 text-white flex items-center justify-center text-base flex-shrink-0">
-              ⚠️
-            </div>
-            <p className="text-sm font-semibold leading-snug text-left flex-1">
-              {toastMessage}
+            <AlertCircle className="w-4 h-4 text-[#FACC15] flex-shrink-0" />
+            <p className="text-sm font-medium leading-snug text-left flex-1">
+              {toastMessage || globalError}
             </p>
           </div>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { X, FileText, Shield } from "lucide-react";
+import { X } from "lucide-react";
 import { TermsContent } from "../legal/TermsContent";
 import { PrivacyContent } from "../legal/PrivacyContent";
 
@@ -108,67 +108,53 @@ export function KioskPolicyModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="kiosk-policy-title"
-        className="w-full max-w-3xl max-h-[90vh] max-h-[90dvh] bg-surface rounded-[28px] sm:rounded-[36px] shadow-2xl border border-default flex flex-col overflow-hidden text-foreground animate-in zoom-in-95 duration-200"
+        className="w-full max-w-3xl max-h-[90vh] max-h-[90dvh] bg-[#FCFAF6] rounded-xl shadow-2xl border border-[#E6DDD2] flex flex-col overflow-hidden text-[#261C19] animate-in zoom-in-95 duration-200"
       >
-        {/* Sticky Header with prominent, easy-to-tap Close button */}
-        <div className="flex items-center justify-between px-5 sm:px-8 py-4 sm:py-5 border-b border-default bg-surface sticky top-0 z-20 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-accent/10 text-accent flex items-center justify-center shrink-0">
-              {isTerms ? <FileText size={20} /> : <Shield size={20} />}
-            </div>
-            <div>
-              <h2
-                id="kiosk-policy-title"
-                className="text-lg sm:text-2xl font-bold font-sans text-primary tracking-tight leading-tight"
-              >
-                {title}
-              </h2>
-              <p className="text-xs text-muted">
-                VIP Nails &amp; Spa &bull; Shelby, North Carolina
-              </p>
-            </div>
+        <h2 id="kiosk-policy-title" className="sr-only">
+          {title}
+        </h2>
+
+        {/* Sticky Tab Switcher & Close Button Row */}
+        <div className="flex items-center justify-between gap-3 border-b border-[#E6DDD2] bg-[#FAF6F0] px-5 sm:px-8 py-3 sticky top-0 z-20 shrink-0">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActivePolicy("terms")}
+              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all focus:outline-none cursor-pointer ${
+                isTerms
+                  ? "bg-[#261C19] text-white"
+                  : "text-[#786C65] hover:text-[#261C19] hover:bg-white border border-transparent hover:border-[#E6DDD2]"
+              }`}
+            >
+              Terms of Service
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePolicy("privacy")}
+              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all focus:outline-none cursor-pointer ${
+                !isTerms
+                  ? "bg-[#261C19] text-white"
+                  : "text-[#786C65] hover:text-[#261C19] hover:bg-white border border-transparent hover:border-[#E6DDD2]"
+              }`}
+            >
+              Privacy Policy
+            </button>
           </div>
 
-          {/* Close button with large touch target (48x48px) for iPad touch screen */}
+          {/* Close button with large touch target (>= 44px) for touch screens */}
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-secondary/20 hover:bg-secondary/40 active:scale-95 text-primary flex items-center justify-center transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 shrink-0"
+            className="w-11 h-11 rounded-lg bg-white border border-[#E6DDD2] hover:border-[#261C19] active:scale-95 text-[#261C19] flex items-center justify-center transition-all focus:outline-none shrink-0 cursor-pointer"
           >
-            <X size={22} className="stroke-[2.5]" />
-          </button>
-        </div>
-
-        {/* Tab switcher inside modal for easy toggling between Terms & Privacy */}
-        <div className="flex border-b border-default bg-secondary/10 px-5 sm:px-8 py-2 gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActivePolicy("terms")}
-            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-primary ${
-              isTerms
-                ? "bg-primary text-white shadow-sm"
-                : "text-muted hover:text-primary hover:bg-surface"
-            }`}
-          >
-            Terms of Service
-          </button>
-          <button
-            type="button"
-            onClick={() => setActivePolicy("privacy")}
-            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-primary ${
-              !isTerms
-                ? "bg-primary text-white shadow-sm"
-                : "text-muted hover:text-primary hover:bg-surface"
-            }`}
-          >
-            Privacy Policy
+            <X size={20} className="stroke-[2]" />
           </button>
         </div>
 
         {/* Scrollable Content Body with independent scrolling */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 text-sm sm:text-base leading-relaxed overscroll-contain">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-6 text-sm sm:text-base leading-relaxed overscroll-contain bg-white">
           {isTerms ? (
             <TermsContent
               showHeader={false}
@@ -183,14 +169,14 @@ export function KioskPolicyModal({
         </div>
 
         {/* Sticky Footer with a clear Close button */}
-        <div className="px-5 sm:px-8 py-3.5 border-t border-default bg-surface/80 backdrop-blur-md flex items-center justify-between shrink-0">
-          <span className="text-xs text-muted hidden sm:inline">
+        <div className="px-5 sm:px-8 py-3.5 border-t border-[#E6DDD2] bg-[#FCFAF6] flex items-center justify-between shrink-0">
+          <span className="text-xs text-[#786C65] hidden sm:inline">
             Tap outside or click Close to return to check-in
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-8 py-3 rounded-full bg-primary text-white font-bold text-sm tracking-wide hover:bg-primary-hover active:scale-98 transition-all focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className="w-full sm:w-auto px-8 py-3 rounded-lg bg-[#261C19] text-white font-semibold text-sm uppercase tracking-wider hover:bg-[#382A25] active:scale-[0.99] transition-all focus:outline-none cursor-pointer"
           >
             CLOSE
           </button>

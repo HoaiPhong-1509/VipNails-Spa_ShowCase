@@ -467,7 +467,7 @@ export class EventsService {
           },
         });
 
-        let welcomeMsg = `🎉 Welcome to VIP NAILS, ${firstName}! You've unlocked our Welcome Perk: ${activeEvent.rewardTitle}!`;
+        let welcomeMsg = `🎉 Welcome to VIP Nails & Spa, ${firstName}! You've unlocked our Welcome Perk: ${activeEvent.rewardTitle}!`;
         if (activeEvent.customMessage) {
           welcomeMsg = activeEvent.customMessage
             .replace('{name}', firstName)

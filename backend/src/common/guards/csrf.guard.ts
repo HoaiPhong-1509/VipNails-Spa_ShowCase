@@ -70,6 +70,20 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
+    // Strict exemption for internal system events endpoint (authenticated via X-Internal-Token, no session cookie)
+    const rawPath = (
+      request.path ||
+      request.url ||
+      request.originalUrl ||
+      ''
+    ).split('?')[0];
+    if (
+      rawPath === '/api/internal/system-events' ||
+      rawPath === '/internal/system-events'
+    ) {
+      return true;
+    }
+
     const nodeEnv = process.env.NODE_ENV || 'development';
     const isProd = nodeEnv === 'production';
     const rawOrigin = process.env.APP_ORIGIN;

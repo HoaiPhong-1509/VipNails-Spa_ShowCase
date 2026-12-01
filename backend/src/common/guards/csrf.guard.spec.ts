@@ -19,12 +19,16 @@ describe('CsrfGuard & validateAppOrigin', () => {
   function createMockContext(
     method: string,
     headers: Record<string, string>,
+    path: string = '/api/appointments',
   ): ExecutionContext {
     return {
       switchToHttp: () => ({
         getRequest: () => ({
           method,
           headers,
+          path,
+          url: path,
+          originalUrl: path,
         }),
       }),
     } as unknown as ExecutionContext;
@@ -52,14 +56,14 @@ describe('CsrfGuard & validateAppOrigin', () => {
 
       it('should throw if APP_ORIGIN uses HTTP instead of HTTPS in production', () => {
         expect(() =>
-          validateAppOrigin('http://vipnailsshelby.com', 'production'),
+          validateAppOrigin('http://example.com', 'production'),
         ).toThrow('FATAL: APP_ORIGIN must use HTTPS in production');
       });
 
       it('should throw if APP_ORIGIN contains credentials', () => {
         expect(() =>
           validateAppOrigin(
-            'https://user:pass@vipnailsshelby.com',
+            'https://user:pass@example.com',
             'production',
           ),
         ).toThrow(
@@ -69,32 +73,32 @@ describe('CsrfGuard & validateAppOrigin', () => {
 
       it('should throw if APP_ORIGIN contains a non-root path', () => {
         expect(() =>
-          validateAppOrigin('https://vipnailsshelby.com/api', 'production'),
+          validateAppOrigin('https://example.com/api', 'production'),
         ).toThrow('FATAL: APP_ORIGIN must not contain a path other than root');
       });
 
       it('should throw if APP_ORIGIN contains a query string', () => {
         expect(() =>
-          validateAppOrigin('https://vipnailsshelby.com?foo=bar', 'production'),
+          validateAppOrigin('https://example.com?foo=bar', 'production'),
         ).toThrow('FATAL: APP_ORIGIN must not contain a query string');
       });
 
       it('should throw if APP_ORIGIN contains a hash fragment', () => {
         expect(() =>
-          validateAppOrigin('https://vipnailsshelby.com#section', 'production'),
+          validateAppOrigin('https://example.com#section', 'production'),
         ).toThrow('FATAL: APP_ORIGIN must not contain a URL hash/fragment');
       });
 
       it('should return normalized origin for valid HTTPS URL', () => {
         expect(
-          validateAppOrigin('https://vipnailsshelby.com', 'production'),
-        ).toBe('https://vipnailsshelby.com');
+          validateAppOrigin('https://example.com', 'production'),
+        ).toBe('https://example.com');
       });
 
       it('should strip trailing slash and normalize origin', () => {
         expect(
-          validateAppOrigin('https://vipnailsshelby.com/', 'production'),
-        ).toBe('https://vipnailsshelby.com');
+          validateAppOrigin('https://example.com/', 'production'),
+        ).toBe('https://example.com');
       });
     });
 
@@ -224,7 +228,7 @@ describe('CsrfGuard & validateAppOrigin', () => {
       it('should fail closed (throw ForbiddenException) when APP_ORIGIN is missing in production', () => {
         delete process.env.APP_ORIGIN;
         const ctx = createMockContext('POST', {
-          origin: 'https://vipnailsshelby.com',
+          origin: 'https://example.com',
         });
         expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
       });
@@ -232,25 +236,76 @@ describe('CsrfGuard & validateAppOrigin', () => {
       it('should fail closed when APP_ORIGIN is empty string in production', () => {
         process.env.APP_ORIGIN = '';
         const ctx = createMockContext('POST', {
-          origin: 'https://vipnailsshelby.com',
+          origin: 'https://example.com',
         });
         expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
       });
 
       it('should fail closed when APP_ORIGIN is invalid in production (e.g. HTTP)', () => {
-        process.env.APP_ORIGIN = 'http://vipnailsshelby.com';
+        process.env.APP_ORIGIN = 'http://example.com';
         const ctx = createMockContext('POST', {
-          origin: 'http://vipnailsshelby.com',
+          origin: 'http://example.com',
         });
         expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
       });
 
       it('should allow valid HTTPS origin matching production APP_ORIGIN', () => {
-        process.env.APP_ORIGIN = 'https://vipnailsshelby.com';
+        process.env.APP_ORIGIN = 'https://example.com';
         const ctx = createMockContext('POST', {
-          origin: 'https://vipnailsshelby.com',
+          origin: 'https://example.com',
         });
         expect(guard.canActivate(ctx)).toBe(true);
+      });
+    });
+
+    describe('Internal System Events Exemption', () => {
+      it('should allow POST /api/internal/system-events without origin or referer in development', () => {
+        const ctx = createMockContext(
+          'POST',
+          {},
+          '/api/internal/system-events',
+        );
+        expect(guard.canActivate(ctx)).toBe(true);
+      });
+
+      it('should allow POST /api/internal/system-events without origin or referer in production', () => {
+        process.env.NODE_ENV = 'production';
+        process.env.APP_ORIGIN = 'https://example.com';
+        const ctx = createMockContext(
+          'POST',
+          {},
+          '/api/internal/system-events',
+        );
+        expect(guard.canActivate(ctx)).toBe(true);
+      });
+
+      it('should allow POST /internal/system-events without origin or referer', () => {
+        process.env.NODE_ENV = 'production';
+        process.env.APP_ORIGIN = 'https://example.com';
+        const ctx = createMockContext('POST', {}, '/internal/system-events');
+        expect(guard.canActivate(ctx)).toBe(true);
+      });
+
+      it('should strictly reject other routes (e.g. /api/admin/notifications) when missing origin and referer in production', () => {
+        process.env.NODE_ENV = 'production';
+        process.env.APP_ORIGIN = 'https://example.com';
+        const ctx = createMockContext(
+          'POST',
+          {},
+          '/api/admin/notifications/mark-all-read',
+        );
+        expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
+      });
+
+      it('should strictly reject other routes (e.g. /api/appointments) when origin is mismatched', () => {
+        process.env.NODE_ENV = 'production';
+        process.env.APP_ORIGIN = 'https://example.com';
+        const ctx = createMockContext(
+          'POST',
+          { origin: 'https://evil.com' },
+          '/api/appointments',
+        );
+        expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
       });
     });
 

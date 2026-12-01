@@ -7,27 +7,43 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className = "", variant = "primary", size = "default", isLoading, children, disabled, ...props }, ref) => {
-    const baseStyles = "inline-flex items-center justify-center font-bold transition-all focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] border-0 shadow-none";
-    
+  (
+    {
+      className = "",
+      variant = "primary",
+      size = "default",
+      isLoading,
+      children,
+      disabled,
+      ...props
+    },
+    ref
+  ) => {
+    const baseStyles =
+      "inline-flex items-center justify-center font-semibold transition-all focus:outline-none disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] cursor-pointer select-none";
+
     let variantStyles = "";
     if (variant === "primary") {
-      variantStyles = "bg-primary text-white hover:bg-primary-hover";
+      variantStyles =
+        "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 shadow-2xs border border-transparent";
     } else if (variant === "secondary") {
-      variantStyles = "bg-m3-surface-container text-primary hover:bg-m3-surface-container-high";
+      variantStyles =
+        "bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 border border-slate-200 shadow-2xs";
     } else if (variant === "ghost") {
-      variantStyles = "text-muted hover:text-primary hover:bg-m3-surface-container-low";
+      variantStyles =
+        "text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent";
     } else if (variant === "danger") {
-      variantStyles = "bg-red-50 text-error hover:bg-red-100";
+      variantStyles =
+        "bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 shadow-2xs border border-transparent";
     }
 
     let sizeStyles = "";
     if (size === "default") {
-      sizeStyles = "px-6 py-2.5 rounded-full text-sm";
+      sizeStyles = "px-4 py-2 rounded-lg text-xs sm:text-sm";
     } else if (size === "sm") {
-      sizeStyles = "px-4 py-1.5 rounded-full text-xs";
+      sizeStyles = "px-3 py-1.5 rounded-lg text-xs";
     } else if (size === "lg") {
-      sizeStyles = "px-8 py-3.5 rounded-full text-base";
+      sizeStyles = "px-5 py-2.5 rounded-lg text-sm sm:text-base";
     }
 
     return (
@@ -46,4 +62,3 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   }
 );
 Button.displayName = "Button";
-

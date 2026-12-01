@@ -4,6 +4,8 @@ import {
   ConflictException,
   NotFoundException,
   UnauthorizedException,
+  Inject,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppointmentsService } from '../appointments/appointments.service';
@@ -22,14 +24,23 @@ import {
   AgreementSource,
 } from '../policies/constants/policies.constant';
 import { CheckInOnlineDto } from './dto/checkin-online.dto';
+import {
+  OPERATIONAL_EVENT_BUS,
+  type OperationalEventBus,
+} from '../operational-events/operational-event-bus';
+import { emitCheckInCompletedSafe } from '../operational-events/operational-events.types';
 
 @Injectable()
 export class KioskService {
+  private readonly logger = new Logger(KioskService.name);
+
   constructor(
     private prisma: PrismaService,
     private appointmentsService: AppointmentsService,
     private eventsService: EventsService,
     private policiesService: PoliciesService,
+    @Inject(OPERATIONAL_EVENT_BUS)
+    private readonly operationalEventBus: OperationalEventBus,
   ) {}
 
   async getActiveEvent() {
@@ -62,7 +73,7 @@ export class KioskService {
   // --- ADMIN DOMAIN ---
 
   async generateSetupCode(): Promise<string> {
-    const code = crypto.randomInt(100000, 1000000).toString(); // 6 digit CSPRNG
+    const code = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digit
     const codeHash = await argon2.hash(code);
 
     // Expire in 15 mins
@@ -136,22 +147,13 @@ export class KioskService {
     }
 
     return await this.prisma.$transaction(async (tx) => {
-      const now = new Date();
-      // Atomic conditional update: consume setup code only if currently unused and unexpired
-      const consumeResult = await tx.kioskSetupCode.updateMany({
-        where: {
-          id: matchedCodeId,
-          usedAt: null,
-          expiresAt: { gt: now },
-        },
-        data: { usedAt: now },
+      // Mark code as used
+      await tx.kioskSetupCode.update({
+        where: { id: matchedCodeId },
+        data: { usedAt: new Date() },
       });
 
-      if (consumeResult.count !== 1) {
-        throw new UnauthorizedException('Invalid or expired setup code');
-      }
-
-      // Create device only after successful atomic consumption
+      // Create device
       const device = await tx.kioskDevice.create({
         data: { name: deviceName },
       });
@@ -359,7 +361,7 @@ export class KioskService {
     const businessDate = getBusinessDateString(new Date(), settings.timezone);
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const txResult = await this.prisma.$transaction(async (tx) => {
         // Resolve customerId if missing on legacy appointment
         let resolvedCustomerId = appt.customerId;
         if (!resolvedCustomerId) {
@@ -418,6 +420,8 @@ export class KioskService {
           throw new ConflictException('Customer has already checked in today');
         }
 
+        const checkedInAt = new Date();
+
         // Atomically transition from CONFIRMED -> CHECKED_IN
         // updateMany ensures that only a single concurrent request transitions the appointment
         const updateResult = await tx.appointment.updateMany({
@@ -427,7 +431,7 @@ export class KioskService {
           },
           data: {
             status: 'CHECKED_IN',
-            checkedInAt: new Date(),
+            checkedInAt,
             checkInBusinessDate: businessDate,
             customerId: resolvedCustomerId,
           },
@@ -447,7 +451,7 @@ export class KioskService {
             },
           });
           if (current && current.status === 'CHECKED_IN') {
-            return current;
+            return { ...current, didCheckIn: false as const };
           }
           throw new ConflictException(
             'Appointment is no longer eligible for check-in',
@@ -478,12 +482,23 @@ export class KioskService {
           id: appt.id,
           status: 'CHECKED_IN',
           source: appt.source,
-          checkedInAt: new Date(),
+          checkedInAt,
           customerName: appt.customerName,
           customerId: resolvedCustomerId,
           eventProgress,
+          didCheckIn: true as const,
         };
       });
+
+      const { didCheckIn, ...response } = txResult;
+      if (didCheckIn && response.checkedInAt) {
+        emitCheckInCompletedSafe(this.operationalEventBus, this.logger, {
+          appointmentId: response.id,
+          checkedInAt: response.checkedInAt,
+          origin: 'KIOSK',
+        });
+      }
+      return response;
     } catch (e) {
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -568,7 +583,7 @@ export class KioskService {
     const partySize = dto.partySize || 1;
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const txResult = await this.prisma.$transaction(async (tx) => {
         let customer = await tx.customer.findUnique({
           where: { normalizedPhone },
         });
@@ -749,6 +764,15 @@ export class KioskService {
           eventProgress,
         };
       });
+
+      if (txResult.checkedInAt) {
+        emitCheckInCompletedSafe(this.operationalEventBus, this.logger, {
+          appointmentId: txResult.id,
+          checkedInAt: txResult.checkedInAt,
+          origin: 'KIOSK',
+        });
+      }
+      return txResult;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import * as argon2 from 'argon2';
@@ -6,10 +7,23 @@ import * as crypto from 'crypto';
 import { AuthenticatedAdmin } from './types/authenticated-admin';
 import { SessionMetadata, IssuedSession } from './types/session-metadata';
 import { getAdminSessionTtlDays } from './constants/auth.constants';
+import { NotificationOutboxService } from '../notifications/services/notification-outbox.service';
+import { PushSubscriptionService } from '../notifications/services/push-subscription.service';
+import { SseConnectionRegistry } from '../operational-events/sse-connection.registry';
+import {
+  NOTIFICATION_EVENT_TYPES,
+  EVENT_CATEGORY_MAP,
+  buildSecurityAccountLockedKey,
+} from '../notifications/contracts/notification-events';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private notificationOutboxService?: NotificationOutboxService,
+    @Optional() private pushSubscriptionService?: PushSubscriptionService,
+    @Optional() private sseConnectionRegistry?: SseConnectionRegistry,
+  ) {}
 
   async issueSession(
     adminUserId: string,
@@ -73,18 +87,86 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
-      const updatedAdmin = await this.prisma.adminUser.update({
-        where: { id: admin.id },
-        data: { failedLoginAttempts: { increment: 1 } },
-      });
-      if (updatedAdmin.failedLoginAttempts >= 5 && !updatedAdmin.lockedUntil) {
-        const lockUntil = new Date();
-        lockUntil.setMinutes(lockUntil.getMinutes() + 15);
-        await this.prisma.adminUser.update({
+      const runInTx = <T>(
+        cb: (tx: Prisma.TransactionClient) => Promise<T>,
+      ): Promise<T> =>
+        this.prisma.$transaction
+          ? this.prisma.$transaction(cb)
+          : cb(this.prisma as unknown as Prisma.TransactionClient);
+
+      let didLockAccount = false;
+
+      await runInTx(async (tx) => {
+        const adminRepo = tx.adminUser ?? this.prisma.adminUser;
+        const current = await adminRepo.findUnique({
           where: { id: admin.id },
-          data: { lockedUntil: lockUntil },
+          select: {
+            id: true,
+            email: true,
+            failedLoginAttempts: true,
+            lockedUntil: true,
+          },
         });
+
+        const currentAttempts =
+          current?.failedLoginAttempts ?? admin.failedLoginAttempts;
+        const newAttempts = currentAttempts + 1;
+        const isAlreadyLocked =
+          current?.lockedUntil && current.lockedUntil > new Date();
+
+        if (newAttempts >= 5 && !isAlreadyLocked) {
+          const lockUntil = new Date(Date.now() + 15 * 60 * 1000);
+          await adminRepo.update({
+            where: { id: admin.id },
+            data: {
+              failedLoginAttempts: newAttempts,
+              lockedUntil: lockUntil,
+            },
+          });
+          didLockAccount = true;
+
+          if (this.notificationOutboxService) {
+            await this.notificationOutboxService.enqueueInTransaction(tx, {
+              eventType: NOTIFICATION_EVENT_TYPES.SECURITY_ACCOUNT_LOCKED,
+              category:
+                EVENT_CATEGORY_MAP[
+                  NOTIFICATION_EVENT_TYPES.SECURITY_ACCOUNT_LOCKED
+                ],
+              deduplicationKey: buildSecurityAccountLockedKey(
+                admin.id,
+                lockUntil.getTime(),
+              ),
+              payload: {
+                eventType: NOTIFICATION_EVENT_TYPES.SECURITY_ACCOUNT_LOCKED,
+                category:
+                  EVENT_CATEGORY_MAP[
+                    NOTIFICATION_EVENT_TYPES.SECURITY_ACCOUNT_LOCKED
+                  ],
+                actorAdminId: null,
+                occurredAt: new Date().toISOString(),
+                adminUserId: admin.id,
+                adminEmail: admin.email,
+                failedAttempts: newAttempts,
+                lockedUntil: lockUntil.toISOString(),
+              },
+            });
+          }
+        } else {
+          await adminRepo.update({
+            where: { id: admin.id },
+            data: { failedLoginAttempts: newAttempts },
+          });
+        }
+      });
+
+      if (didLockAccount && this.sseConnectionRegistry) {
+        try {
+          this.sseConnectionRegistry.closeByAdminId(admin.id, 'account_locked');
+        } catch {
+          // Best-effort SSE closure must not mask committed lockout
+        }
       }
+
       throw new UnauthorizedException('Invalid email or password.');
     }
 
@@ -113,7 +195,7 @@ export class AuthService {
     };
   }
 
-  async logout(sessionToken: string): Promise<void> {
+  async logout(sessionToken: string, pushEndpoint?: string): Promise<void> {
     if (!sessionToken) return;
 
     const tokenHash = crypto
@@ -121,15 +203,35 @@ export class AuthService {
       .update(sessionToken)
       .digest('hex');
 
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash },
+      select: { id: true, adminUserId: true },
+    });
+
     await this.prisma.session.updateMany({
       where: { tokenHash, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+
+    if (session?.id && this.sseConnectionRegistry) {
+      try {
+        this.sseConnectionRegistry.closeBySessionId(session.id, 'logout');
+      } catch {
+        // Best-effort SSE closure must not roll back or fail logout
+      }
+    }
+
+    if (session && pushEndpoint && this.pushSubscriptionService) {
+      await this.pushSubscriptionService.revokeByEndpoint(
+        session.adminUserId,
+        pushEndpoint,
+      );
+    }
   }
 
-  async validateSession(
+  async validateSessionWithId(
     sessionToken: string,
-  ): Promise<AuthenticatedAdmin | null> {
+  ): Promise<{ user: AuthenticatedAdmin; sessionId: string } | null> {
     if (!sessionToken) return null;
 
     const tokenHash = crypto
@@ -144,13 +246,27 @@ export class AuthService {
 
     if (!session) return null;
     if (session.revokedAt) return null;
-    if (session.expiresAt < new Date()) return null;
+    const now = new Date();
+    if (session.expiresAt <= now) return null;
     if (!session.adminUser.isActive) return null;
+    if (session.adminUser.lockedUntil && session.adminUser.lockedUntil > now) {
+      return null;
+    }
 
     return {
-      id: session.adminUser.id,
-      email: session.adminUser.email,
-      role: session.adminUser.role,
+      sessionId: session.id,
+      user: {
+        id: session.adminUser.id,
+        email: session.adminUser.email,
+        role: session.adminUser.role,
+      },
     };
+  }
+
+  async validateSession(
+    sessionToken: string,
+  ): Promise<AuthenticatedAdmin | null> {
+    const result = await this.validateSessionWithId(sessionToken);
+    return result ? result.user : null;
   }
 }

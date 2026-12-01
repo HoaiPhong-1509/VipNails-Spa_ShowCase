@@ -3,7 +3,11 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  Inject,
+  Logger,
+  Optional,
 } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { GetAvailabilityDto } from './dto/get-availability.dto';
@@ -12,6 +16,17 @@ import {
   GetCheckInsQueryDto,
   isValidCalendarDate,
 } from './dto/get-check-ins-query.dto';
+import { GetRecentCheckInsQueryDto } from './dto/get-recent-check-ins-query.dto';
+import { ReconcileCheckInsQueryDto } from './dto/reconcile-check-ins-query.dto';
+import {
+  decodeCheckInCursor,
+  encodeCheckInCursor,
+  parseStrictIsoUtcTimestamp,
+} from './utils/check-in-cursor.util';
+import { UpdateAppointmentServicesDto } from './dto/update-appointment-services.dto';
+import { CreateAdminWalkInDto } from './dto/create-admin-walkin.dto';
+import { CreateAdminAppointmentDto } from './dto/create-admin-appointment.dto';
+import { getBusinessDateString } from '../utils/date.util';
 import {
   AppointmentStatus,
   AppointmentSource,
@@ -38,12 +53,36 @@ import {
   PolicyType,
   AgreementSource,
 } from '../policies/constants/policies.constant';
+import { NotificationOutboxService } from '../notifications/services/notification-outbox.service';
+import {
+  NOTIFICATION_EVENT_TYPES,
+  EVENT_CATEGORY_MAP,
+  buildAppointmentCreatedKey,
+  buildAppointmentAdminCreatedKey,
+  buildAppointmentConfirmedKey,
+  buildAppointmentCancelledKey,
+} from '../notifications/contracts/notification-events';
+import {
+  OPERATIONAL_EVENT_BUS,
+  type OperationalEventBus,
+} from '../operational-events/operational-event-bus';
+import {
+  emitBookingCreatedSafe,
+  emitCheckInCompletedSafe,
+} from '../operational-events/operational-events.types';
 
 @Injectable()
 export class AppointmentsService {
+  private readonly logger = new Logger(AppointmentsService.name);
+
   constructor(
     private prisma: PrismaService,
     private policiesService: PoliciesService,
+    @Optional()
+    @Inject(NotificationOutboxService)
+    private notificationOutboxService: NotificationOutboxService | undefined,
+    @Inject(OPERATIONAL_EVENT_BUS)
+    private readonly operationalEventBus: OperationalEventBus,
   ) {}
 
   private getDayOfWeekString(date: Date): string {
@@ -147,7 +186,7 @@ export class AppointmentsService {
     if (!settings) throw new NotFoundException('Business settings not found');
 
     if (dto.partySize > settings.totalCapacity) {
-      return [];
+      return { availableSlots: [], fullSlots: [], slots: [] };
     }
 
     let maxGuestDuration = 0;
@@ -197,7 +236,7 @@ export class AppointmentsService {
       !businessHour.openTime ||
       !businessHour.closeTime
     ) {
-      return []; // Closed on this day
+      return { availableSlots: [], fullSlots: [], slots: [] }; // Closed on this day
     }
 
     // Parse open and close times
@@ -235,6 +274,8 @@ export class AppointmentsService {
     });
 
     const availableSlots: string[] = [];
+    const fullSlots: string[] = [];
+    const slots: Array<{ time: string; available: boolean }> = [];
     const nowUtc = new Date();
     const minAdvanceNoticeUtc = addMinutes(
       nowUtc,
@@ -273,8 +314,16 @@ export class AppointmentsService {
           )
           .reduce((sum, appt) => sum + (appt.partySize || 1), 0);
 
-        if (overlappingPartySize + dto.partySize <= settings.totalCapacity) {
-          availableSlots.push(currentSlotStartUtc.toISOString());
+        const isAvailable =
+          overlappingPartySize + dto.partySize <= settings.totalCapacity;
+        const timeIso = currentSlotStartUtc.toISOString();
+
+        if (isAvailable) {
+          availableSlots.push(timeIso);
+          slots.push({ time: timeIso, available: true });
+        } else {
+          fullSlots.push(timeIso);
+          slots.push({ time: timeIso, available: false });
         }
       }
 
@@ -284,7 +333,11 @@ export class AppointmentsService {
       );
     }
 
-    return availableSlots;
+    return {
+      availableSlots,
+      fullSlots,
+      slots,
+    };
   }
 
   async createAppointment(
@@ -447,7 +500,7 @@ export class AppointmentsService {
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const txResult = await this.prisma.$transaction(async (tx) => {
         // 1. Acquire row lock on BusinessSettings to serialize booking attempts (Capacity = 1)
         await tx.$executeRawUnsafe(
           'SELECT id FROM "BusinessSettings" WHERE "isSingleton" = true FOR UPDATE',
@@ -467,7 +520,7 @@ export class AppointmentsService {
               'Idempotency key reused with conflicting request payload',
             );
           }
-          return existingAppt;
+          return { appointment: existingAppt, isNewCreated: false };
         }
 
         const overlappingAppts = await tx.appointment.aggregate({
@@ -536,8 +589,48 @@ export class AppointmentsService {
           userAgent: context?.userAgent,
         });
 
-        return appointment;
+        // 6. Enqueue APPOINTMENT_CREATED outbox event in same transaction
+        if (this.notificationOutboxService) {
+          await this.notificationOutboxService.enqueueInTransaction(tx, {
+            eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CREATED,
+            category:
+              EVENT_CATEGORY_MAP[NOTIFICATION_EVENT_TYPES.APPOINTMENT_CREATED],
+            deduplicationKey: buildAppointmentCreatedKey(appointment.id),
+            payload: {
+              eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CREATED,
+              category:
+                EVENT_CATEGORY_MAP[
+                  NOTIFICATION_EVENT_TYPES.APPOINTMENT_CREATED
+                ],
+              actorAdminId: null,
+              occurredAt: new Date().toISOString(),
+              appointmentId: appointment.id,
+              customerName: appointment.customerName,
+              startAt: appointment.startAt.toISOString(),
+              endAt: appointment.endAt.toISOString(),
+              partySize: appointment.partySize,
+              serviceCount: dto.guests.reduce(
+                (sum, g) => sum + g.services.length,
+                0,
+              ),
+            },
+          });
+        }
+
+        return { appointment, isNewCreated: true };
       });
+
+      if (txResult.isNewCreated) {
+        emitBookingCreatedSafe(this.operationalEventBus, this.logger, {
+          appointmentId: txResult.appointment.id,
+          createdAt:
+            txResult.appointment.createdAt instanceof Date
+              ? txResult.appointment.createdAt
+              : new Date(),
+        });
+      }
+
+      return txResult.appointment;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -567,13 +660,35 @@ export class AppointmentsService {
         : queryParam || { page: 1, limit: 10 };
 
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
+    const maxLimit = query.startDate && query.endDate ? 500 : 50;
+    const limit = Math.min(maxLimit, Math.max(1, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
 
     const andConditions: Prisma.AppointmentWhereInput[] = [];
 
-    // 1. Date filter
-    if (query.date && query.date.trim() !== '' && query.date !== 'ALL') {
+    // 1. Date filter: date range (calendar) or single day
+    if (
+      query.startDate &&
+      query.endDate &&
+      isValidCalendarDate(query.startDate) &&
+      isValidCalendarDate(query.endDate)
+    ) {
+      const settings = await this.prisma.businessSettings.findFirst();
+      const timezone = settings?.timezone || 'America/New_York';
+      try {
+        const startUtc = fromZonedTime(
+          `${query.startDate.trim()}T00:00:00`,
+          timezone,
+        );
+        const endUtc = fromZonedTime(
+          `${query.endDate.trim()}T23:59:59.999`,
+          timezone,
+        );
+        andConditions.push({ startAt: { gte: startUtc, lte: endUtc } });
+      } catch {
+        // ignore invalid date range
+      }
+    } else if (query.date && query.date.trim() !== '' && query.date !== 'ALL') {
       const settings = await this.prisma.businessSettings.findFirst();
       const timezone = settings?.timezone || 'America/New_York';
       try {
@@ -623,7 +738,18 @@ export class AppointmentsService {
       }
     }
 
-    // 4. Search filter
+    // 4. Appointments must be scheduled bookings with services (excludes 0-service kiosk attendance records)
+    andConditions.push({
+      guests: {
+        some: {
+          services: {
+            some: {},
+          },
+        },
+      },
+    });
+
+    // 5. Search filter
     if (query.search && query.search.trim() !== '') {
       const term = query.search.trim();
       const rawDigits = term.replace(/\D/g, '');
@@ -732,32 +858,182 @@ export class AppointmentsService {
     };
   }
 
-  async updateAppointmentStatus(id: string, status: AppointmentStatus) {
-    const appt = await this.prisma.appointment.findUnique({ where: { id } });
-    if (!appt) throw new NotFoundException('Appointment not found');
-
-    const validTransitions: Record<AppointmentStatus, AppointmentStatus[]> = {
-      PENDING: ['CONFIRMED', 'CANCELLED'],
-      CONFIRMED: ['CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW'],
-      CHECKED_IN: ['COMPLETED', 'NO_SHOW'],
-      CANCELLED: [],
-      COMPLETED: [],
-      NO_SHOW: [],
-    };
-
+  async updateAppointmentStatus(
+    id: string,
+    status: AppointmentStatus,
+    actorAdminId: string | null = null,
+  ) {
+    let settings: { timezone: string } | null = null;
     if (
-      appt.status !== status &&
-      !validTransitions[appt.status].includes(status)
+      status === AppointmentStatus.CHECKED_IN &&
+      this.prisma.businessSettings?.findFirst
     ) {
-      throw new BadRequestException(
-        `Cannot transition appointment status from ${appt.status} to ${status}`,
-      );
+      settings = await this.prisma.businessSettings.findFirst();
     }
+    const timezone = settings?.timezone || 'America/New_York';
 
-    return this.prisma.appointment.update({
-      where: { id },
-      data: { status },
-    });
+    let didTransitionToCheckedIn = false;
+    let transitionCheckedInAt: Date | null = null;
+
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const apptRepo = tx.appointment ?? this.prisma.appointment;
+        const appt = await apptRepo.findUnique({ where: { id } });
+        if (!appt) throw new NotFoundException('Appointment not found');
+
+        const validTransitions: Record<AppointmentStatus, AppointmentStatus[]> =
+          {
+            PENDING: ['CONFIRMED', 'CANCELLED'],
+            CONFIRMED: ['CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW'],
+            CHECKED_IN: ['COMPLETED', 'CANCELLED', 'NO_SHOW'],
+            CANCELLED: [],
+            COMPLETED: [],
+            NO_SHOW: [],
+          };
+
+        if (
+          appt.status !== status &&
+          !validTransitions[appt.status].includes(status)
+        ) {
+          throw new BadRequestException(
+            `Cannot transition appointment status from ${appt.status} to ${status}`,
+          );
+        }
+
+        const isNewCheckIn =
+          appt.status !== AppointmentStatus.CHECKED_IN &&
+          status === AppointmentStatus.CHECKED_IN;
+
+        let updateData: Prisma.AppointmentUpdateInput = { status };
+        if (isNewCheckIn) {
+          const checkedInAt = new Date();
+          const checkInBusinessDate = getBusinessDateString(
+            checkedInAt,
+            timezone,
+          );
+
+          if (appt.customerId && apptRepo.findFirst) {
+            const alreadyCheckedInToday = await apptRepo.findFirst({
+              where: {
+                customerId: appt.customerId,
+                checkInBusinessDate,
+                status: { in: ['CHECKED_IN', 'COMPLETED'] },
+                id: { not: id },
+              },
+            });
+            if (alreadyCheckedInToday) {
+              throw new ConflictException(
+                'Customer has already checked in today',
+              );
+            }
+          }
+
+          updateData = {
+            status,
+            checkedInAt,
+            checkInBusinessDate,
+          };
+          didTransitionToCheckedIn = true;
+          transitionCheckedInAt = checkedInAt;
+        }
+
+        const updatedRecord = await (apptRepo.update
+          ? apptRepo.update({ where: { id }, data: updateData })
+          : this.prisma.appointment.update({
+              where: { id },
+              data: updateData,
+            }));
+
+        // State-transition guard:
+        // Only emit APPOINTMENT_CONFIRMED if previous status !== CONFIRMED and new status === CONFIRMED
+        if (appt.status !== 'CONFIRMED' && status === 'CONFIRMED') {
+          if (this.notificationOutboxService) {
+            await this.notificationOutboxService.enqueueInTransaction(tx, {
+              eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CONFIRMED,
+              category:
+                EVENT_CATEGORY_MAP[
+                  NOTIFICATION_EVENT_TYPES.APPOINTMENT_CONFIRMED
+                ],
+              deduplicationKey: buildAppointmentConfirmedKey(
+                updatedRecord.id,
+                updatedRecord.updatedAt
+                  ? updatedRecord.updatedAt.getTime()
+                  : Date.now(),
+              ),
+              payload: {
+                eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CONFIRMED,
+                category:
+                  EVENT_CATEGORY_MAP[
+                    NOTIFICATION_EVENT_TYPES.APPOINTMENT_CONFIRMED
+                  ],
+                actorAdminId,
+                occurredAt: new Date().toISOString(),
+                appointmentId: updatedRecord.id,
+                customerName: updatedRecord.customerName,
+                startAt: updatedRecord.startAt.toISOString(),
+                status: updatedRecord.status,
+                updatedAt: updatedRecord.updatedAt
+                  ? updatedRecord.updatedAt.toISOString()
+                  : new Date().toISOString(),
+              },
+            });
+          }
+        } else if (appt.status !== 'CANCELLED' && status === 'CANCELLED') {
+          // Only emit APPOINTMENT_CANCELLED if previous status !== CANCELLED and new status === CANCELLED
+          if (this.notificationOutboxService) {
+            await this.notificationOutboxService.enqueueInTransaction(tx, {
+              eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CANCELLED,
+              category:
+                EVENT_CATEGORY_MAP[
+                  NOTIFICATION_EVENT_TYPES.APPOINTMENT_CANCELLED
+                ],
+              deduplicationKey: buildAppointmentCancelledKey(
+                updatedRecord.id,
+                updatedRecord.updatedAt
+                  ? updatedRecord.updatedAt.getTime()
+                  : Date.now(),
+              ),
+              payload: {
+                eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_CANCELLED,
+                category:
+                  EVENT_CATEGORY_MAP[
+                    NOTIFICATION_EVENT_TYPES.APPOINTMENT_CANCELLED
+                  ],
+                actorAdminId,
+                occurredAt: new Date().toISOString(),
+                appointmentId: updatedRecord.id,
+                customerName: updatedRecord.customerName,
+                startAt: updatedRecord.startAt.toISOString(),
+                status: updatedRecord.status,
+                updatedAt: updatedRecord.updatedAt
+                  ? updatedRecord.updatedAt.toISOString()
+                  : new Date().toISOString(),
+              },
+            });
+          }
+        }
+
+        return updatedRecord;
+      });
+
+      if (didTransitionToCheckedIn) {
+        emitCheckInCompletedSafe(this.operationalEventBus, this.logger, {
+          appointmentId: updated.id,
+          checkedInAt: updated.checkedInAt ?? transitionCheckedInAt!,
+          origin: 'ADMIN',
+        });
+      }
+
+      return updated;
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Customer has already checked in today');
+      }
+      throw e;
+    }
   }
 
   async getDashboardStats() {
@@ -843,12 +1119,17 @@ export class AppointmentsService {
     let todayCancelled = 0;
     let todayEstimatedRevenue = 0;
     let todayCompletedRevenue = 0;
+    let todayCheckInsCount = 0;
 
     for (const appt of todayAppointments) {
       const apptTotal = appt.guests.reduce(
         (sum, g) => sum + Number(g.totalPrice || 0),
         0,
       );
+
+      if (appt.checkedInAt || appt.status === 'CHECKED_IN') {
+        todayCheckInsCount++;
+      }
 
       if (appt.status === 'PENDING') todayPending++;
       else if (appt.status === 'CONFIRMED') todayConfirmed++;
@@ -932,6 +1213,7 @@ export class AppointmentsService {
         pendingCount: todayPending,
         confirmedCount: todayConfirmed,
         checkedInCount: todayCheckedIn,
+        totalCheckIns: todayCheckInsCount,
         completedCount: todayCompleted,
         cancelledCount: todayCancelled,
         estimatedRevenue: Number(todayEstimatedRevenue.toFixed(2)),
@@ -1100,7 +1382,22 @@ export class AppointmentsService {
       this.prisma.appointment.findMany({
         where: whereClause,
         include: {
-          customer: true,
+          customer: {
+            include: {
+              rewardClaims: {
+                where: { isRedeemed: false },
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+              },
+              _count: {
+                select: {
+                  appointments: {
+                    where: { checkedInAt: { not: null } },
+                  },
+                },
+              },
+            },
+          },
           guests: {
             include: {
               services: true,
@@ -1139,6 +1436,22 @@ export class AppointmentsService {
         0,
       );
 
+      const customerWithRelations = appt.customer as
+        | (typeof appt.customer & {
+            rewardClaims?: { claimCode: string; rewardSummary: string }[];
+            _count?: { appointments?: number };
+          })
+        | null;
+
+      const visitCount = customerWithRelations?._count?.appointments || 1;
+      const activeRewardClaim = customerWithRelations?.rewardClaims?.[0];
+      const activeReward = activeRewardClaim
+        ? {
+            claimCode: activeRewardClaim.claimCode,
+            rewardSummary: activeRewardClaim.rewardSummary,
+          }
+        : null;
+
       return {
         id: appt.id,
         customerName: appt.customerName,
@@ -1153,6 +1466,8 @@ export class AppointmentsService {
         status: appt.status,
         source: appt.source,
         notes: appt.notes,
+        visitCount,
+        activeReward,
         serviceNameSnapshot,
         priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
       };
@@ -1172,6 +1487,774 @@ export class AppointmentsService {
         onlineCount,
         totalGuests,
       },
+    };
+  }
+
+  async updateAppointmentServices(
+    appointmentId: string,
+    dto: UpdateAppointmentServicesDto,
+  ) {
+    const appt = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: {
+        guests: {
+          include: {
+            services: true,
+          },
+          orderBy: { guestIndex: 'asc' },
+        },
+      },
+    });
+
+    if (!appt) {
+      throw new NotFoundException('Appointment not found');
+    }
+
+    // Validate that all serviceIds exist and are active
+    const services = await this.prisma.service.findMany({
+      where: {
+        id: { in: dto.serviceIds },
+        isActive: true,
+      },
+    });
+
+    if (services.length !== dto.serviceIds.length) {
+      throw new BadRequestException(
+        'One or more selected services are invalid or no longer active',
+      );
+    }
+
+    // Maintain the order in which they were selected
+    const orderedServices = dto.serviceIds
+      .map((id) => services.find((s) => s.id === id))
+      .filter((s): s is (typeof services)[0] => Boolean(s));
+
+    const totalDuration = orderedServices.reduce(
+      (sum, s) => sum + (s.durationMinutes || 30),
+      0,
+    );
+    const totalPrice = orderedServices.reduce(
+      (sum, s) => sum + Number(s.price),
+      0,
+    );
+    const newEndAt = new Date(appt.startAt.getTime() + totalDuration * 60000);
+
+    return await this.prisma.$transaction(async (tx) => {
+      let primaryGuestId = appt.guests[0]?.id;
+
+      if (!primaryGuestId) {
+        const createdGuest = await tx.appointmentGuest.create({
+          data: {
+            appointmentId: appt.id,
+            guestIndex: 1,
+            totalDuration,
+            totalPrice,
+            startAt: appt.startAt,
+            endAt: newEndAt,
+          },
+        });
+        primaryGuestId = createdGuest.id;
+      } else {
+        // Delete previous services on primary guest
+        await tx.appointmentGuestService.deleteMany({
+          where: { appointmentGuestId: primaryGuestId },
+        });
+
+        // Update primary guest totals
+        await tx.appointmentGuest.update({
+          where: { id: primaryGuestId },
+          data: {
+            totalDuration,
+            totalPrice,
+            endAt: newEndAt,
+          },
+        });
+      }
+
+      // Re-create services for primary guest
+      await tx.appointmentGuestService.createMany({
+        data: orderedServices.map((s, idx) => ({
+          appointmentGuestId: primaryGuestId,
+          serviceId: s.id,
+          orderIndex: idx + 1,
+          serviceNameSnapshot: s.name,
+          priceSnapshot: s.price,
+          durationSnapshot: s.durationMinutes || 30,
+        })),
+      });
+
+      // Update appointment endAt
+      await tx.appointment.update({
+        where: { id: appt.id },
+        data: {
+          endAt: newEndAt,
+        },
+      });
+
+      const updatedGuests = await tx.appointmentGuest.findMany({
+        where: { appointmentId: appt.id },
+        include: {
+          services: {
+            orderBy: { orderIndex: 'asc' },
+          },
+        },
+        orderBy: { guestIndex: 'asc' },
+      });
+
+      const allServices = updatedGuests.flatMap((g) => g.services);
+      const serviceNameSnapshot =
+        allServices.length > 0
+          ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+          : 'Service';
+
+      return {
+        id: appt.id,
+        serviceNameSnapshot,
+        totalPrice: totalPrice.toFixed(2),
+        totalDuration,
+        startAt: appt.startAt.toISOString(),
+        endAt: newEndAt.toISOString(),
+        guests: updatedGuests.map((g) => ({
+          id: g.id,
+          guestIndex: g.guestIndex,
+          totalDuration: g.totalDuration,
+          totalPrice: Number(g.totalPrice || 0).toFixed(2),
+          services: g.services.map((s) => ({
+            id: s.id,
+            orderIndex: s.orderIndex,
+            serviceNameSnapshot: s.serviceNameSnapshot,
+            priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
+            durationSnapshot: s.durationSnapshot,
+          })),
+        })),
+      };
+    });
+  }
+
+  async createAdminAppointment(
+    dto: CreateAdminAppointmentDto,
+    actorAdminId: string | null = null,
+  ) {
+    const rawDigits = dto.customerPhone.replace(/\D/g, '');
+    if (rawDigits.length < 10) {
+      throw new BadRequestException(
+        'A valid 10-digit phone number is required',
+      );
+    }
+    const normalizedPhone = normalizePhone(dto.customerPhone);
+
+    const settings = await this.prisma.businessSettings.findFirst();
+    const timezone = settings?.timezone || 'America/New_York';
+
+    const startAt = new Date(dto.startAt);
+    if (isNaN(startAt.getTime())) {
+      throw new BadRequestException('Invalid start date and time');
+    }
+
+    // Resolve services
+    let orderedServices: {
+      id: string;
+      name: string;
+      price: Prisma.Decimal;
+      durationMinutes: number | null;
+    }[] = [];
+
+    if (dto.serviceIds && dto.serviceIds.length > 0) {
+      const services = await this.prisma.service.findMany({
+        where: { id: { in: dto.serviceIds }, isActive: true },
+      });
+      orderedServices = dto.serviceIds
+        .map((id) => services.find((s) => s.id === id))
+        .filter((s): s is (typeof services)[0] => Boolean(s));
+    }
+
+    const totalDuration =
+      orderedServices.reduce((sum, s) => sum + (s.durationMinutes || 30), 0) ||
+      30;
+    const totalPrice = orderedServices.reduce(
+      (sum, s) => sum + Number(s.price),
+      0,
+    );
+
+    const endAt = new Date(startAt.getTime() + totalDuration * 60000);
+    const partySize = dto.partySize || 1;
+    const status = dto.status || AppointmentStatus.CONFIRMED;
+    const isCheckedIn = status === AppointmentStatus.CHECKED_IN;
+    const checkedInAt = isCheckedIn ? new Date() : null;
+    const checkInBusinessDate =
+      isCheckedIn && checkedInAt
+        ? getBusinessDateString(checkedInAt, timezone)
+        : null;
+    const source =
+      dto.source ||
+      (isCheckedIn ? AppointmentSource.WALK_IN : AppointmentSource.ONLINE);
+    const idempotencyKey = `admin-appt-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        let customer = await tx.customer.findUnique({
+          where: { normalizedPhone },
+        });
+
+        if (!customer) {
+          const nameParts = dto.customerName.trim().split(' ');
+          customer = await tx.customer.create({
+            data: {
+              firstName: nameParts[0] || null,
+              lastName: nameParts.slice(1).join(' ') || null,
+              normalizedPhone,
+              email: dto.customerEmail?.trim() || null,
+            },
+          });
+        } else if (dto.customerEmail && !customer.email) {
+          customer = await tx.customer.update({
+            where: { id: customer.id },
+            data: { email: dto.customerEmail.trim() },
+          });
+        }
+
+        const appointment = await tx.appointment.create({
+          data: {
+            idempotencyKey,
+            customerName: dto.customerName.trim(),
+            customerPhone: dto.customerPhone.trim(),
+            customerId: customer.id,
+            partySize,
+            startAt,
+            endAt,
+            notes: dto.notes?.trim() || null,
+            status,
+            source,
+            checkedInAt,
+            checkInBusinessDate,
+            guests: {
+              create: [
+                {
+                  guestIndex: 1,
+                  totalDuration,
+                  totalPrice,
+                  startAt,
+                  endAt,
+                  services: {
+                    create: orderedServices.map((s, idx) => ({
+                      serviceId: s.id,
+                      orderIndex: idx + 1,
+                      serviceNameSnapshot: s.name,
+                      priceSnapshot: s.price,
+                      durationSnapshot: s.durationMinutes || 30,
+                    })),
+                  },
+                },
+                ...Array.from({ length: partySize - 1 }).map((_, i) => ({
+                  guestIndex: i + 2,
+                  totalDuration: 0,
+                  totalPrice: 0,
+                  startAt,
+                  endAt,
+                })),
+              ],
+            },
+          },
+          include: {
+            guests: {
+              include: {
+                services: true,
+              },
+            },
+          },
+        });
+
+        const allServices = appointment.guests.flatMap((g) => g.services);
+        const serviceNameSnapshot =
+          allServices.length > 0
+            ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+            : 'Service';
+
+        // Enqueue APPOINTMENT_ADMIN_CREATED outbox event in same transaction
+        if (this.notificationOutboxService) {
+          await this.notificationOutboxService.enqueueInTransaction(tx, {
+            eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_ADMIN_CREATED,
+            category:
+              EVENT_CATEGORY_MAP[
+                NOTIFICATION_EVENT_TYPES.APPOINTMENT_ADMIN_CREATED
+              ],
+            deduplicationKey: buildAppointmentAdminCreatedKey(appointment.id),
+            payload: {
+              eventType: NOTIFICATION_EVENT_TYPES.APPOINTMENT_ADMIN_CREATED,
+              category:
+                EVENT_CATEGORY_MAP[
+                  NOTIFICATION_EVENT_TYPES.APPOINTMENT_ADMIN_CREATED
+                ],
+              actorAdminId,
+              occurredAt: new Date().toISOString(),
+              appointmentId: appointment.id,
+              customerName: appointment.customerName,
+              startAt: appointment.startAt.toISOString(),
+              endAt: appointment.endAt.toISOString(),
+              partySize: appointment.partySize,
+              serviceCount: allServices.length,
+            },
+          });
+        }
+
+        return {
+          id: appointment.id,
+          customerName: appointment.customerName,
+          customerPhone: appointment.customerPhone,
+          customerEmail: customer.email,
+          status: appointment.status,
+          source: appointment.source,
+          checkedInAt: appointment.checkedInAt?.toISOString() || null,
+          startAt: appointment.startAt.toISOString(),
+          endAt: appointment.endAt.toISOString(),
+          partySize: appointment.partySize,
+          serviceNameSnapshot,
+          priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
+          durationSnapshot: totalDuration,
+          notes: appointment.notes,
+          guests: appointment.guests,
+        };
+      });
+
+      if (isCheckedIn && checkedInAt) {
+        emitCheckInCompletedSafe(this.operationalEventBus, this.logger, {
+          appointmentId: result.id,
+          checkedInAt,
+          origin: 'ADMIN',
+        });
+      }
+
+      return result;
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Customer has already checked in today');
+      }
+      throw e;
+    }
+  }
+
+  async createAdminWalkIn(dto: CreateAdminWalkInDto) {
+    const rawDigits = dto.customerPhone.replace(/\D/g, '');
+    if (rawDigits.length < 10) {
+      throw new BadRequestException(
+        'A valid 10-digit phone number is required',
+      );
+    }
+    const normalizedPhone = normalizePhone(dto.customerPhone);
+
+    const settings = await this.prisma.businessSettings.findFirst();
+    const timezone = settings?.timezone || 'America/New_York';
+    const businessDate = getBusinessDateString(new Date(), timezone);
+
+    // Resolve services
+    let orderedServices: {
+      id: string;
+      name: string;
+      price: Prisma.Decimal;
+      durationMinutes: number | null;
+    }[] = [];
+
+    if (dto.serviceIds && dto.serviceIds.length > 0) {
+      const services = await this.prisma.service.findMany({
+        where: { id: { in: dto.serviceIds }, isActive: true },
+      });
+      orderedServices = dto.serviceIds
+        .map((id) => services.find((s) => s.id === id))
+        .filter((s): s is (typeof services)[0] => Boolean(s));
+    }
+
+    const totalDuration =
+      orderedServices.reduce((sum, s) => sum + (s.durationMinutes || 30), 0) ||
+      15;
+    const totalPrice = orderedServices.reduce(
+      (sum, s) => sum + Number(s.price),
+      0,
+    );
+
+    const startAt = new Date();
+    const endAt = new Date(startAt.getTime() + totalDuration * 60000);
+    const partySize = dto.partySize || 1;
+    const idempotencyKey = `admin-walkin-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        let customer = await tx.customer.findUnique({
+          where: { normalizedPhone },
+        });
+
+        if (!customer) {
+          const nameParts = dto.customerName.trim().split(' ');
+          customer = await tx.customer.create({
+            data: {
+              firstName: nameParts[0] || null,
+              lastName: nameParts.slice(1).join(' ') || null,
+              normalizedPhone,
+            },
+          });
+        }
+
+        const appointment = await tx.appointment.create({
+          data: {
+            idempotencyKey,
+            customerName: dto.customerName.trim(),
+            customerPhone: dto.customerPhone.trim(),
+            customerId: customer.id,
+            partySize,
+            startAt,
+            endAt,
+            notes: dto.notes?.trim() || null,
+            status: 'CHECKED_IN',
+            source: 'WALK_IN',
+            checkedInAt: startAt,
+            checkInBusinessDate: businessDate,
+            guests: {
+              create: [
+                {
+                  guestIndex: 1,
+                  totalDuration,
+                  totalPrice,
+                  startAt,
+                  endAt,
+                  services: {
+                    create: orderedServices.map((s, idx) => ({
+                      serviceId: s.id,
+                      orderIndex: idx + 1,
+                      serviceNameSnapshot: s.name,
+                      priceSnapshot: s.price,
+                      durationSnapshot: s.durationMinutes || 30,
+                    })),
+                  },
+                },
+                ...Array.from({ length: partySize - 1 }).map((_, i) => ({
+                  guestIndex: i + 2,
+                  totalDuration: 0,
+                  totalPrice: 0,
+                  startAt,
+                  endAt,
+                })),
+              ],
+            },
+          },
+          include: {
+            guests: {
+              include: {
+                services: true,
+              },
+            },
+          },
+        });
+
+        const allServices = appointment.guests.flatMap((g) => g.services);
+        const serviceNameSnapshot =
+          allServices.length > 0
+            ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+            : 'Service';
+
+        return {
+          id: appointment.id,
+          customerName: appointment.customerName,
+          customerPhone: appointment.customerPhone,
+          status: appointment.status,
+          source: appointment.source,
+          checkedInAt: appointment.checkedInAt?.toISOString(),
+          startAt: appointment.startAt.toISOString(),
+          endAt: appointment.endAt.toISOString(),
+          partySize: appointment.partySize,
+          serviceNameSnapshot,
+          priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
+          durationSnapshot: totalDuration,
+        };
+      });
+
+      emitCheckInCompletedSafe(this.operationalEventBus, this.logger, {
+        appointmentId: result.id,
+        checkedInAt: startAt,
+        origin: 'ADMIN',
+      });
+
+      return result;
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        throw new ConflictException('Customer has already checked in today');
+      }
+      throw e;
+    }
+  }
+
+  // ─── Shared include block for realtime check-in endpoints ────────────────────
+
+  private readonly checkInRealtimeInclude = {
+    customer: {
+      include: {
+        rewardClaims: {
+          where: { isRedeemed: false },
+          orderBy: { createdAt: 'desc' as const },
+          take: 1,
+        },
+        _count: {
+          select: {
+            appointments: {
+              where: { checkedInAt: { not: null } },
+            },
+          },
+        },
+      },
+    },
+    guests: {
+      include: {
+        services: true,
+      },
+      orderBy: { guestIndex: 'asc' as const },
+    },
+  } as const;
+
+  private mapCheckInRow(appt: {
+    id: string;
+    customerName: string;
+    customerPhone: string | null;
+    checkedInAt: Date | null;
+    checkInBusinessDate: string | null;
+    startAt: Date;
+    endAt: Date;
+    status: AppointmentStatus;
+    source: AppointmentSource;
+    notes: string | null;
+    partySize: number | null;
+    createdAt: Date;
+    customer: {
+      email?: string | null;
+      rewardClaims?: { claimCode: string; rewardSummary: string }[];
+      _count?: { appointments?: number };
+    } | null;
+    guests: {
+      totalPrice: unknown;
+      services: { serviceNameSnapshot: string }[];
+    }[];
+  }) {
+    const allServices = appt.guests.flatMap((g) => g.services);
+    const serviceNameSnapshot =
+      allServices.length > 0
+        ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+        : 'Service';
+    const totalPrice = appt.guests.reduce(
+      (acc, g) => acc + Number(g.totalPrice || 0),
+      0,
+    );
+    const visitCount = appt.customer?._count?.appointments || 1;
+    const activeRewardClaim = appt.customer?.rewardClaims?.[0];
+    const activeReward = activeRewardClaim
+      ? {
+          claimCode: activeRewardClaim.claimCode,
+          rewardSummary: activeRewardClaim.rewardSummary,
+        }
+      : null;
+
+    return {
+      id: appt.id,
+      customerName: appt.customerName,
+      customerPhone: appt.customerPhone,
+      customerEmail: appt.customer?.email || null,
+      partySize: appt.partySize || 1,
+      checkedInAt:
+        appt.checkedInAt?.toISOString() || appt.createdAt.toISOString(),
+      checkInBusinessDate: appt.checkInBusinessDate || null,
+      startAt: appt.startAt.toISOString(),
+      endAt: appt.endAt.toISOString(),
+      status: appt.status,
+      source: appt.source,
+      notes: appt.notes,
+      visitCount,
+      activeReward,
+      serviceNameSnapshot,
+      priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
+    };
+  }
+
+  private readonly REALTIME_STATUSES = [
+    AppointmentStatus.CHECKED_IN,
+    AppointmentStatus.COMPLETED,
+    AppointmentStatus.CANCELLED,
+    AppointmentStatus.NO_SHOW,
+  ];
+
+  // ─── GET /admin/check-ins/recent ─────────────────────────────────────────────
+
+  async getRecentCheckIns(query: GetRecentCheckInsQueryDto) {
+    const limit = query.limit ?? 50;
+    const overlapSeconds = query.overlapSeconds ?? 10;
+    const serverTime = new Date().toISOString();
+
+    const baseWhere: Prisma.AppointmentWhereInput = {
+      checkedInAt: { not: null },
+      checkInBusinessDate: { not: null },
+      status: { in: this.REALTIME_STATUSES },
+    };
+
+    // No cursor — bootstrap anchor: return latestCursor only, no rows
+    if (!query.after) {
+      const latest = await this.prisma.appointment.findFirst({
+        where: baseWhere,
+        orderBy: [{ checkedInAt: 'desc' }, { id: 'desc' }],
+        select: { checkedInAt: true, id: true },
+      });
+
+      const latestCursor = latest?.checkedInAt
+        ? encodeCheckInCursor(latest.checkedInAt, latest.id)
+        : null;
+
+      return {
+        items: [],
+        hasMore: false,
+        nextCursor: null,
+        latestCursor,
+        serverTime,
+      };
+    }
+
+    // With cursor — overlap mode (overlapSeconds > 0) vs strict keyset mode (overlapSeconds === 0)
+    const cursor = decodeCheckInCursor(query.after); // throws 400 if invalid
+    const where: Prisma.AppointmentWhereInput =
+      overlapSeconds > 0
+        ? {
+            ...baseWhere,
+            checkedInAt: {
+              not: null,
+              gte: new Date(
+                cursor.checkedInAt.getTime() - overlapSeconds * 1000,
+              ),
+            },
+          }
+        : {
+            ...baseWhere,
+            OR: [
+              { checkedInAt: { gt: cursor.checkedInAt } },
+              {
+                AND: [
+                  { checkedInAt: cursor.checkedInAt },
+                  { id: { gt: cursor.id } },
+                ],
+              },
+            ],
+          };
+
+    const rows = await this.prisma.appointment.findMany({
+      where,
+      include: this.checkInRealtimeInclude,
+      orderBy: [{ checkedInAt: 'asc' }, { id: 'asc' }],
+      take: limit + 1,
+    });
+
+    const hasMore = rows.length > limit;
+    if (hasMore) rows.pop();
+
+    const items = rows.map((r) =>
+      this.mapCheckInRow(r as Parameters<typeof this.mapCheckInRow>[0]),
+    );
+    const lastRow = rows[rows.length - 1];
+    const nextCursor =
+      lastRow && lastRow.checkedInAt
+        ? encodeCheckInCursor(lastRow.checkedInAt, lastRow.id)
+        : null;
+
+    return {
+      items,
+      hasMore,
+      nextCursor,
+      latestCursor: null,
+      serverTime,
+    };
+  }
+
+  // ─── GET /admin/check-ins/reconcile ──────────────────────────────────────────
+
+  async reconcileCheckIns(query: ReconcileCheckInsQueryDto) {
+    const limit = query.limit ?? 100;
+    const serverTime = new Date().toISOString();
+
+    // Resolve business date
+    let businessDate: string;
+    if (!query.date || query.date.toUpperCase() === 'TODAY') {
+      const settings = await this.prisma.businessSettings.findFirst();
+      const tz = settings?.timezone || 'America/New_York';
+      businessDate = formatInTimeZone(new Date(), tz, 'yyyy-MM-dd');
+    } else {
+      businessDate = query.date;
+    }
+
+    // Resolve cursor first so we can enforce asOf requirement when cursor is present
+    let cursorDecoded: { checkedInAt: Date; id: string } | null = null;
+    if (query.cursor) {
+      if (!query.asOf) {
+        throw new BadRequestException(
+          'asOf is required when cursor is provided',
+        );
+      }
+      cursorDecoded = decodeCheckInCursor(query.cursor); // throws 400 if invalid
+    }
+
+    // Resolve asOf upper bound: fixed on page 1, passed by client on subsequent pages
+    let asOf: Date;
+    if (query.asOf) {
+      const parsed = parseStrictIsoUtcTimestamp(query.asOf);
+      if (!parsed) {
+        throw new BadRequestException('Invalid asOf timestamp');
+      }
+      asOf = parsed;
+    } else {
+      asOf = new Date();
+    }
+
+    const where: Prisma.AppointmentWhereInput = {
+      checkInBusinessDate: businessDate,
+      checkedInAt: { not: null, lte: asOf },
+      status: { in: this.REALTIME_STATUSES },
+      ...(cursorDecoded
+        ? {
+            OR: [
+              { checkedInAt: { gt: cursorDecoded.checkedInAt } },
+              {
+                AND: [
+                  { checkedInAt: cursorDecoded.checkedInAt },
+                  { id: { gt: cursorDecoded.id } },
+                ],
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const rows = await this.prisma.appointment.findMany({
+      where,
+      include: this.checkInRealtimeInclude,
+      orderBy: [{ checkedInAt: 'asc' }, { id: 'asc' }],
+      take: limit + 1,
+    });
+
+    const hasMore = rows.length > limit;
+    if (hasMore) rows.pop();
+
+    const items = rows.map((r) =>
+      this.mapCheckInRow(r as Parameters<typeof this.mapCheckInRow>[0]),
+    );
+    const lastRow = rows[rows.length - 1];
+    const nextCursor =
+      lastRow && lastRow.checkedInAt
+        ? encodeCheckInCursor(lastRow.checkedInAt, lastRow.id)
+        : null;
+
+    return {
+      items,
+      hasMore,
+      nextCursor,
+      businessDate,
+      asOf: asOf.toISOString(),
+      serverTime,
     };
   }
 }

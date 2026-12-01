@@ -22,7 +22,7 @@ import {
 import { AdminAuthGuard } from './guards/admin-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { AuthenticatedAdmin } from './types/authenticated-admin';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import {
   ADMIN_SESSION_COOKIE_NAME,
   getAdminSessionCookieOptions,
@@ -41,7 +41,6 @@ export class AuthController {
   ) {}
 
   @Post('login')
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin login' })
@@ -78,7 +77,6 @@ export class AuthController {
   }
 
   @Get('google')
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({ summary: 'Initiate Google SSO for admin login' })
   @ApiResponse({
@@ -106,7 +104,6 @@ export class AuthController {
   }
 
   @Get('google/callback')
-  @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({
     summary: 'Handle Google OAuth callback and issue admin session',
@@ -188,10 +185,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin logout' })
   @ApiResponse({ status: 200, description: 'Logout successful' })
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body?: { endpoint?: string },
+  ) {
     const cookies = req.cookies as Record<string, string> | undefined;
     const sessionToken = cookies?.[ADMIN_SESSION_COOKIE_NAME] ?? '';
-    await this.authService.logout(sessionToken);
+    const endpoint = body?.endpoint;
+    await this.authService.logout(sessionToken, endpoint);
 
     res.clearCookie(
       ADMIN_SESSION_COOKIE_NAME,

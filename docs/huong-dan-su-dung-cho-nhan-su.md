@@ -82,10 +82,11 @@ flowchart TD
 | **Danh mục dịch vụ (Services)** | Cho phép | Cho phép | Cho phép | `ServicesController`: `@UseGuards(AdminAuthGuard)` |
 | **Cài đặt salon (Business Settings)** | Cho phép | Cho phép | **Bị chặn (403)** | `BusinessSettingsController`: `@Roles(Role.SUPER_ADMIN, Role.ADMIN)` |
 | **Quản trị thiết bị Kiosk (Setup / Revoke)** | Cho phép | Cho phép | **Bị chặn (403)** | `AdminKioskController`: `@Roles(Role.SUPER_ADMIN, Role.ADMIN)` |
-| **Quản lý tài khoản Admin (`/admin/admin-users`)** | Quyền hạn cấp cao | Bị ẩn / Bị chặn (403) | Bị ẩn / Bị chặn (403) | Backend: `@Roles(Role.SUPER_ADMIN)` / UI: `allowedRoles: ["SUPER_ADMIN"]` *(Không trích xuất trong bản Showcase)* |
-| **Giám sát hệ thống (`/admin/monitoring`)** | Quyền hạn cấp cao | Bị ẩn / Bị chặn (403) | Bị ẩn / Bị chặn (403) | Backend: `@Roles(Role.SUPER_ADMIN)` / UI: `allowedRoles: ["SUPER_ADMIN"]` *(Không trích xuất trong bản Showcase)* |
+| **Quản lý tài khoản Admin (`/admin/admin-users`)** | Quyền hạn cấp cao | Bị ẩn / Bị chặn (403) | Bị ẩn / Bị chặn (403) | Backend: `@Roles(Role.SUPER_ADMIN)` / UI: `allowedRoles: ["SUPER_ADMIN"]` |
+| **Giám sát hệ thống (`/admin/monitoring`)** | Quyền hạn cấp cao | Bị ẩn / Bị chặn (403) | Bị ẩn / Bị chặn (403) | Backend: `@Roles(Role.SUPER_ADMIN)` / UI: `allowedRoles: ["SUPER_ADMIN"]` |
+| **Trung tâm thông báo (`/admin/notifications`)** | Cho phép | Cho phép | Cho phép | Backend: `NotificationsController` / UI: chuông thông báo + Web Push |
 
-- **`SUPER_ADMIN` (Tổng Quản Trị):** Dành cho chủ sở hữu hoặc quản trị viên cấp cao nhất. Có toàn quyền quản lý cấu hình salon, cấp mã kích hoạt thiết bị Kiosk, điều hành danh mục dịch vụ và toàn bộ dữ liệu lịch hẹn/khách hàng (trong hệ thống vận hành đầy đủ có thêm quyền quản trị tài khoản quản trị viên và giám sát hạ tầng máy chủ).
+- **`SUPER_ADMIN` (Tổng Quản Trị):** Dành cho chủ sở hữu hoặc quản trị viên cấp cao nhất. Có toàn quyền quản lý cấu hình salon, cấp mã kích hoạt thiết bị Kiosk, điều hành danh mục dịch vụ, quản trị tài khoản quản trị viên, giám sát hạ tầng máy chủ và toàn bộ dữ liệu lịch hẹn/khách hàng.
 - **`ADMIN` (Quản Trị Viên Salon):** Dành cho Quản lý salon. Được phép thay đổi giờ mở cửa, sức chứa tối đa, cấp mã kích hoạt máy Kiosk, cập nhật bảng giá dịch vụ và xử lý toàn bộ dữ liệu lịch hẹn/khách hàng.
 - **`MANAGER` (Quản Lý Ca / Lễ Tân):** Dành cho nhân viên lễ tân và điều phối ca làm việc. Thực hiện các nghiệp vụ tiếp đón hàng ngày (lịch hẹn, check-in, khách hàng, dịch vụ), nhưng bị chặn hoàn toàn khỏi việc thay đổi cấu hình tiệm hoặc cấp mã Kiosk.
 

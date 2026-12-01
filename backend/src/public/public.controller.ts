@@ -1,21 +1,12 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  HttpCode,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, HttpCode, Req } from '@nestjs/common';
 import { PublicService } from './public.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { CreateAppointmentDto } from '../appointments/dto/create-appointment.dto';
 import { GetAvailabilityDto } from '../appointments/dto/get-availability.dto';
-import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 
 @Controller('public')
-@UseGuards(ThrottlerGuard)
 export class PublicController {
   constructor(
     private readonly publicService: PublicService,

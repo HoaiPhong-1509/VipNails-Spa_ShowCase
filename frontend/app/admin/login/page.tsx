@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { fetchApi } from "../../../lib/api-client";
 import { Alert } from "../../../components/ui/Alert";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import {
   getSafeLoginErrorMessage,
   getSafeLoginErrorDetail,
@@ -12,14 +14,9 @@ import {
   LoginErrorDetail,
 } from "./login-errors";
 
-function GoogleIcon({ className = "h-5 w-5" }: { className?: string }) {
+function GoogleLogo({ className = "w-5 h-5 shrink-0" }: { className?: string }) {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -95,22 +92,35 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FAF5F7] px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md bg-white p-8 md:p-12 rounded-[32px] border-0 shadow-none">
-        <div className="text-center">
-          <span className="text-xs font-bold uppercase tracking-wider text-muted">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-white px-4 py-16 sm:px-6 lg:px-8">
+      {/* Brand Logo in Top-Left Corner (Pure decorative visual, no link) */}
+      <header className="absolute top-6 left-6 sm:top-8 sm:left-10 z-20 select-none">
+        <Image
+          src="/logo.png"
+          alt="VIP Nails & Spa"
+          width={128}
+          height={128}
+          className="h-24 w-24 sm:h-32 sm:w-32 object-contain drop-shadow-xs"
+          priority
+        />
+      </header>
+
+      {/* Main Centered Content (No card container, directly on white canvas, reduced rounded corners, pure black text) */}
+      <main className="w-full max-w-lg sm:max-w-xl mx-auto flex flex-col items-center text-center">
+        <div className="w-full">
+          <span className="text-xs sm:text-sm font-semibold uppercase tracking-widest text-black">
             Admin Portal
           </span>
-          <h2 className="text-3xl font-bold tracking-tight text-primary font-sans mt-1">
-            VIP NAILS & SPA
-          </h2>
-          <p className="mt-2 text-sm text-muted">
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-black font-sans mt-2.5 sm:mt-3">
+            VIP Nails &amp; Spa
+          </h1>
+          <p className="mt-3.5 sm:mt-4 text-base sm:text-lg text-black max-w-md mx-auto leading-relaxed">
             Sign in to manage bookings, services, and salon settings
           </p>
         </div>
 
         {(errorDetail || customError || displayedError) && (
-          <div className="mt-6">
+          <div className="mt-8 w-full text-left">
             <Alert
               type="error"
               title={errorDetail ? errorDetail.title : "Sign-In Alert"}
@@ -125,17 +135,19 @@ function LoginForm() {
                 errorDetail?.actionType === "emergency" ? (
                   <Link
                     href="/admin/login/emergency"
-                    className="inline-flex items-center text-xs font-bold text-red-900 underline hover:text-red-950 mt-1 focus:outline-none"
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-red-900 underline hover:text-red-950 mt-1.5 focus:outline-none"
                   >
-                    Go to Emergency Password Access →
+                    <span>Go to Emergency Password Access</span>
+                    <ArrowRight className="h-3.5 w-3.5 inline" />
                   </Link>
                 ) : errorDetail?.actionType === "retry" ? (
                   <button
                     type="button"
                     onClick={handleGoogleSignIn}
-                    className="inline-flex items-center text-xs font-bold text-red-900 underline hover:text-red-950 mt-1 cursor-pointer focus:outline-none"
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-red-900 underline hover:text-red-950 mt-1.5 cursor-pointer focus:outline-none"
                   >
-                    Try signing in with Google again →
+                    <span>Try signing in with Google again</span>
+                    <RotateCcw className="h-3.5 w-3.5 inline" />
                   </button>
                 ) : null
               }
@@ -143,18 +155,18 @@ function LoginForm() {
           </div>
         )}
 
-        <div className="mt-8">
+        <div className="mt-10 sm:mt-12 w-full max-w-md mx-auto">
           <button
             type="button"
             onClick={handleGoogleSignIn}
             disabled={isGoogleLoading}
             aria-label="Sign in with Google"
-            className="w-full inline-flex items-center justify-center font-bold px-6 py-3.5 rounded-full text-sm border border-[#E8DFE2] bg-white text-primary hover:bg-[#FAF5F7] active:scale-[0.98] transition-all focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 disabled:pointer-events-none shadow-none cursor-pointer"
+            className="w-full inline-flex items-center justify-center font-medium px-6 py-3.5 rounded-lg text-base sm:text-lg border border-black/20 bg-white text-black hover:bg-neutral-50 hover:border-black/50 active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-black/20 disabled:opacity-50 disabled:pointer-events-none shadow-xs cursor-pointer"
           >
             {isGoogleLoading ? (
-              <span className="mr-3 inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <span className="mr-3 inline-block h-5 w-5 animate-spin rounded-full border-2 border-black border-t-transparent" />
             ) : (
-              <GoogleIcon className="h-5 w-5 mr-3 shrink-0" />
+              <GoogleLogo className="w-5 h-5 sm:w-6 sm:h-6 mr-3 shrink-0" />
             )}
             <span>
               {isGoogleLoading ? "Connecting to Google..." : "Sign in with Google"}
@@ -162,15 +174,15 @@ function LoginForm() {
           </button>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-[#E8DFE2]/60 text-center">
+        <div className="mt-10 pt-8 border-t border-black/10 w-full max-w-md mx-auto text-center">
           <Link
             href="/admin/login/emergency"
-            className="text-xs text-muted hover:text-primary transition-colors focus:outline-none focus:underline"
+            className="text-sm sm:text-base text-black hover:underline transition-colors focus:outline-none font-medium"
           >
             Emergency password access
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
@@ -179,10 +191,16 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#FAF5F7] px-4 py-12 sm:px-6 lg:px-8">
-          <div className="w-full max-w-md bg-white p-8 md:p-12 rounded-[32px] border-0 shadow-none animate-pulse">
-            <div className="h-8 bg-[#FAF5F7] rounded-full w-48 mx-auto mb-4" />
-            <div className="h-4 bg-[#FAF5F7] rounded-full w-64 mx-auto" />
+        <div className="relative flex min-h-screen flex-col items-center justify-center bg-white px-4 py-16 sm:px-6 lg:px-8">
+          <div className="absolute top-6 left-6 sm:top-8 sm:left-10 z-20">
+            <div className="h-24 w-24 sm:h-32 sm:w-32 bg-neutral-100 rounded-lg animate-pulse" />
+          </div>
+          <div className="w-full max-w-lg sm:max-w-xl mx-auto flex flex-col items-center text-center animate-pulse">
+            <div className="h-4 bg-neutral-100 rounded-md w-28 mb-3" />
+            <div className="h-10 bg-neutral-100 rounded-md w-72 mb-4" />
+            <div className="h-5 bg-neutral-100 rounded-md w-96 max-w-full mb-12" />
+            <div className="h-14 bg-neutral-100 rounded-lg w-full max-w-md mb-8" />
+            <div className="h-4 bg-neutral-100 rounded-md w-40" />
           </div>
         </div>
       }

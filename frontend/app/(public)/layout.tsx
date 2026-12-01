@@ -24,7 +24,7 @@ type BusinessInfoResponse = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  let businessName = "VIP NAILS & SPA";
+  let businessName = "VIP Nails & Spa";
   try {
     const data = await fetchApi<BusinessInfoResponse>("/api/public/business", { next: { revalidate: 60 } });
     if (data?.settings?.businessName) {

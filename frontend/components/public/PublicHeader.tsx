@@ -10,7 +10,7 @@ import { fetchApi } from "../../lib/api-client";
 type BusinessInfoResponse = { settings: { businessName: string; }; };
 
 export function PublicHeader() {
-  const [businessName, setBusinessName] = useState("VIP NAILS & SPA");
+  const [businessName, setBusinessName] = useState("VIP Nails & Spa");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const pathname = usePathname();
@@ -93,13 +93,13 @@ export function PublicHeader() {
         <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
           <Link
             href="/book"
-            className="bg-accent text-on-accent hover:bg-accent-hover hover:-translate-y-[1px] hover:shadow-md px-3 py-2 sm:px-6 sm:py-3 rounded-md font-medium transition-all duration-200 text-xs sm:text-sm whitespace-nowrap"
+            className="bg-yellow-400 text-black hover:bg-yellow-300 active:scale-[0.98] font-semibold px-3 py-2 sm:px-6 sm:py-3 rounded-md transition-all duration-200 text-xs sm:text-sm whitespace-nowrap shadow-sm hover:shadow-md hover:shadow-yellow-400/20 hover:-translate-y-0.5 focus:outline-none"
           >
             Book Appointment
           </Link>
 
           <button
-            className={`lg:hidden p-2 sm:p-3 -mr-2 sm:mr-0 focus:outline-none focus:ring-2 focus:ring-focus rounded-md transition-colors ${
+            className={`lg:hidden p-2 sm:p-3 -mr-2 sm:mr-0 focus:outline-none rounded-md transition-colors ${
               (isHome && !scrolled && !isMenuOpen) ? "text-white drop-shadow-sm" : "text-primary"
             }`}
             onClick={() => setIsMenuOpen(!isMenuOpen)}

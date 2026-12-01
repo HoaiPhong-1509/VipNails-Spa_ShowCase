@@ -7,7 +7,7 @@ export class ApiError extends Error {
 
 export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const isServer = typeof window === 'undefined';
-  const basePath = isServer ? (process.env.API_URL || 'http://backend:3000') : '';
+  const basePath = isServer ? (process.env.API_URL || 'http://localhost:3001') : '';
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = path.startsWith('http') ? path : `${basePath}${path}`;
   

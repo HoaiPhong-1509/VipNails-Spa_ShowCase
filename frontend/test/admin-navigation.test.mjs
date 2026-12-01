@@ -73,7 +73,7 @@ test("Admin Navigation IA - Standalone Overview and Parent Group Definitions", (
   // Verify group icons
   assert.ok(adminNavContent.includes("icon: Briefcase"), "WORKSPACE must have Briefcase icon");
   assert.ok(adminNavContent.includes("icon: Users"), "CUSTOMERS must have Users icon");
-  assert.ok(adminNavContent.includes("icon: Sparkles"), "BUSINESS must have Sparkles icon");
+  assert.ok(adminNavContent.includes("icon: Store"), "BUSINESS must have Store icon");
   assert.ok(adminNavContent.includes("icon: Sliders"), "OPERATIONS must have Sliders icon");
   assert.ok(adminNavContent.includes("icon: ShieldCheck"), "ADMINISTRATION must have ShieldCheck icon");
 
@@ -243,6 +243,16 @@ test("Admin Collapsible Sidebar - Parent Group Controls and Collapsed Flyout", (
   assert.ok(
     !mobileNavContent.includes("Collapse sidebar") && !mobileNavContent.includes("Expand sidebar"),
     "Mobile navigation drawer must NOT display desktop width collapse toggle",
+  );
+
+  // Mobile navigation bottom bar items & More hub
+  assert.ok(
+    mobileNavContent.includes('"Overview"') &&
+      mobileNavContent.includes('"Appointments"') &&
+      mobileNavContent.includes('"Check in"') &&
+      mobileNavContent.includes('"More"') &&
+      mobileNavContent.includes('"/admin/menu"'),
+    "Mobile navigation must implement Bottom Navigation Bar with Overview, Appointments, Check in, and More pointing to /admin/menu",
   );
 
   // Logout is separate and preserved on both

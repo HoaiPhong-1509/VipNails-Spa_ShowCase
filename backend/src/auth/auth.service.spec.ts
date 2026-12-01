@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/unbound-method */
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -188,7 +187,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(UnauthorizedException);
     });
 
-    it('should lock account after 5 failed attempts', async () => {
+    it('should lock account after 5 failed attempts and NOT revoke push subscriptions', async () => {
       jest.spyOn(argon2, 'verify').mockResolvedValue(false as never);
       const adminWithFailures = {
         id: 'test',
@@ -210,6 +209,11 @@ describe('AuthService', () => {
         .spyOn(prisma.adminUser, 'update')
         .mockResolvedValue(adminWithFailures);
 
+      const mockPushService = {
+        revokeAllForAdmin: jest.fn().mockResolvedValue(0),
+      };
+      (service as any).pushSubscriptionService = mockPushService;
+
       await expect(
         service.login({ email: 'test@example.com', password: 'wrong' }),
       ).rejects.toThrow(UnauthorizedException);
@@ -222,6 +226,71 @@ describe('AuthService', () => {
           }) as unknown as object,
         }),
       );
+      // Invariant: temporary account lockout must NOT revoke push subscriptions
+      expect(mockPushService.revokeAllForAdmin).not.toHaveBeenCalled();
+    });
+
+    it('should close SSE connections for locked admin after lockout commit and ignore registry errors', async () => {
+      jest.spyOn(argon2, 'verify').mockResolvedValue(false as never);
+      const adminWithFailures = {
+        id: 'admin-lock-sse',
+        email: 'locksse@example.com',
+        isActive: true,
+        passwordHash: 'hash',
+        role: Role.ADMIN,
+        failedLoginAttempts: 4,
+        lockedUntil: null,
+      };
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue(
+        adminWithFailures,
+      );
+      const mockRegistry = { closeByAdminId: jest.fn() };
+      const mockPushService = {
+        revokeAllForAdmin: jest.fn().mockResolvedValue(0),
+      };
+      (service as any).sseConnectionRegistry = mockRegistry;
+      (service as any).pushSubscriptionService = mockPushService;
+
+      await expect(
+        service.login({ email: 'locksse@example.com', password: 'wrong' }),
+      ).rejects.toThrow(UnauthorizedException);
+
+      expect(mockRegistry.closeByAdminId).toHaveBeenCalledWith(
+        'admin-lock-sse',
+        'account_locked',
+      );
+      expect(mockPushService.revokeAllForAdmin).not.toHaveBeenCalled();
+
+      // Registry throw must not mask UnauthorizedException or alter lockout
+      mockRegistry.closeByAdminId.mockImplementation(() => {
+        throw new Error('registry error');
+      });
+      await expect(
+        service.login({ email: 'locksse@example.com', password: 'wrong' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should NOT close SSE connections if lockout transaction fails', async () => {
+      jest.spyOn(argon2, 'verify').mockResolvedValue(false as never);
+      (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
+        id: 'admin-tx-fail',
+        email: 'txfail@example.com',
+        isActive: true,
+        passwordHash: 'hash',
+        role: Role.ADMIN,
+        failedLoginAttempts: 4,
+        lockedUntil: null,
+      });
+      (prisma.adminUser.update as jest.Mock).mockRejectedValue(
+        new Error('DB write failed'),
+      );
+      const mockRegistry = { closeByAdminId: jest.fn() };
+      (service as any).sseConnectionRegistry = mockRegistry;
+
+      await expect(
+        service.login({ email: 'txfail@example.com', password: 'wrong' }),
+      ).rejects.toThrow('DB write failed');
+      expect(mockRegistry.closeByAdminId).not.toHaveBeenCalled();
     });
 
     it('should throw UnauthorizedException for invalid password', async () => {
@@ -250,7 +319,7 @@ describe('AuthService', () => {
     it('should return session and safe user on success with metadata passed through', async () => {
       (prisma.adminUser.findUnique as jest.Mock).mockResolvedValue({
         id: 'user-1',
-        email: 'admin@vipnails.com',
+        email: 'admin@example.com',
         role: Role.SUPER_ADMIN,
         isActive: true,
         passwordHash: 'hash',
@@ -263,12 +332,12 @@ describe('AuthService', () => {
       };
 
       const res = await service.login(
-        { email: 'admin@vipnails.com', password: 'validPassword' },
+        { email: 'admin@example.com', password: 'validPassword' },
         metadata,
       );
 
       expect(res.user.id).toBe('user-1');
-      expect(res.user.email).toBe('admin@vipnails.com');
+      expect(res.user.email).toBe('admin@example.com');
       expect(res.user.role).toBe('SUPER_ADMIN');
       expect(res.sessionToken).toHaveLength(64);
       expect(res.expiresAt).toBeInstanceOf(Date);
@@ -322,9 +391,52 @@ describe('AuthService', () => {
       });
     });
 
+    it('should revoke push subscription if endpoint is provided on logout (R3)', async () => {
+      const rawToken = 'my-test-token-12345';
+
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        adminUserId: 'admin-1',
+      });
+
+      const mockPushService = {
+        revokeByEndpoint: jest.fn().mockResolvedValue(null),
+      };
+      (service as any).pushSubscriptionService = mockPushService;
+
+      await service.logout(rawToken, 'https://push.example.com/sub-1');
+
+      expect(mockPushService.revokeByEndpoint).toHaveBeenCalledWith(
+        'admin-1',
+        'https://push.example.com/sub-1',
+      );
+    });
+
     it('should do nothing if token is empty', async () => {
       await service.logout('');
       expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('should close SSE connections for the session after DB revocation and ignore registry errors', async () => {
+      const rawToken = 'sse-logout-token';
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        id: 'sess-99',
+        adminUserId: 'admin-1',
+      });
+      const mockRegistry = {
+        closeBySessionId: jest.fn(),
+      };
+      (service as any).sseConnectionRegistry = mockRegistry;
+
+      await service.logout(rawToken);
+      expect(mockRegistry.closeBySessionId).toHaveBeenCalledWith(
+        'sess-99',
+        'logout',
+      );
+
+      mockRegistry.closeBySessionId.mockImplementation(() => {
+        throw new Error('registry error');
+      });
+      await expect(service.logout(rawToken)).resolves.toBeUndefined();
     });
   });
 
@@ -370,19 +482,81 @@ describe('AuthService', () => {
       expect(res).toBeNull();
     });
 
-    it('should return safe user if session valid', async () => {
+    it('should return safe user if session valid with lockedUntil null', async () => {
       (prisma.session.findUnique as jest.Mock).mockResolvedValue({
         id: '1',
         expiresAt: new Date(Date.now() + 10000),
+        revokedAt: null,
         adminUser: {
           id: '1',
           email: 'x@x.com',
           role: Role.ADMIN,
           isActive: true,
+          lockedUntil: null,
         },
       });
       const res = await service.validateSession('token');
       expect(res).toEqual({ id: '1', email: 'x@x.com', role: Role.ADMIN });
+    });
+
+    it('should return null if admin user is currently locked', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        expiresAt: new Date(Date.now() + 10000),
+        revokedAt: null,
+        adminUser: {
+          id: '1',
+          email: 'locked@x.com',
+          role: Role.ADMIN,
+          isActive: true,
+          lockedUntil: new Date(Date.now() + 60_000),
+        },
+      });
+      const res = await service.validateSession('token');
+      expect(res).toBeNull();
+    });
+
+    it('should return safe user if admin lock has just expired', async () => {
+      (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+        id: '1',
+        expiresAt: new Date(Date.now() + 10000),
+        revokedAt: null,
+        adminUser: {
+          id: '1',
+          email: 'unlocked@x.com',
+          role: Role.SUPER_ADMIN,
+          isActive: true,
+          lockedUntil: new Date(Date.now() - 1000),
+        },
+      });
+      const res = await service.validateSessionWithId('token');
+      expect(res).toEqual({
+        sessionId: '1',
+        user: { id: '1', email: 'unlocked@x.com', role: Role.SUPER_ADMIN },
+      });
+    });
+
+    it('should return null when session expiresAt equals now (boundary)', async () => {
+      const fixedNow = new Date('2026-11-26T00:00:00.000Z');
+      jest.useFakeTimers().setSystemTime(fixedNow);
+      try {
+        (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+          id: '1',
+          expiresAt: new Date('2026-11-26T00:00:00.000Z'),
+          revokedAt: null,
+          adminUser: {
+            id: '1',
+            email: 'boundary@x.com',
+            role: Role.ADMIN,
+            isActive: true,
+            lockedUntil: null,
+          },
+        });
+        const res = await service.validateSession('token');
+        expect(res).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });

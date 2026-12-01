@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.env.*
+*.env
+.git
+.github
+test
+coverage
+*.log
+npm-debug.log*
+.DS_Store
+uploads
+temp
+Dockerfile*
+docker-compose*.yml

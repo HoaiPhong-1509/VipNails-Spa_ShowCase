@@ -39,8 +39,8 @@ export const Alert: React.FC<AlertProps> = ({
     iconColor = "text-amber-600";
     Icon = AlertTriangle;
   } else {
-    styles = "bg-m3-surface-container text-primary border border-border/40";
-    iconColor = "text-primary";
+    styles = "bg-slate-50 text-slate-800 border border-slate-200";
+    iconColor = "text-slate-600";
     Icon = Info;
   }
 
@@ -80,7 +80,7 @@ export const Alert: React.FC<AlertProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Dismiss alert"
-          className="shrink-0 p-1 -mr-1 -mt-1 rounded-lg text-current/60 hover:text-current hover:bg-black/5 active:scale-95 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-current/20"
+          className="shrink-0 p-1 -mr-1 -mt-1 rounded-lg text-current/60 hover:text-current hover:bg-black/5 active:scale-95 transition-all cursor-pointer focus:outline-none"
         >
           <X className="h-4 w-4" />
         </button>

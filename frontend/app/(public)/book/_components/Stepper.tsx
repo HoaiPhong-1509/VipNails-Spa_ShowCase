@@ -1,4 +1,5 @@
 import React from 'react';
+import { Check, ListChecks, Calendar, User, ClipboardCheck } from 'lucide-react';
 
 type StepperProps = {
   currentStep: number;
@@ -6,53 +7,85 @@ type StepperProps = {
 
 export function Stepper({ currentStep }: StepperProps) {
   const steps = [
-    { num: 1, label: 'Services' },
-    { num: 2, label: 'Date & Time' },
-    { num: 3, label: 'Your Details' },
-    { num: 4, label: 'Review' },
+    { num: 1, label: 'Services', Icon: ListChecks },
+    { num: 2, label: 'Date & Time', Icon: Calendar },
+    { num: 3, label: 'Your Details', Icon: User },
+    { num: 4, label: 'Review', Icon: ClipboardCheck },
   ];
 
   return (
-    <div className="bg-white rounded-3xl p-3 sm:p-4 sm:px-6 md:px-8 mb-6 sm:mb-8 flex items-center justify-between mx-auto max-w-6xl gap-2 sm:gap-4 w-full">
-      {steps.map((step, idx) => {
-        const isActive = currentStep === step.num;
-        const isPast = currentStep > step.num;
-        
-        return (
-          <React.Fragment key={step.num}>
-            <div className="flex items-center flex-shrink-0">
-              <div 
-                className={`flex items-center justify-center rounded-full h-8 w-8 sm:h-9 sm:w-9 text-xs sm:text-sm font-bold flex-shrink-0 transition-all ${
-                  isActive 
-                    ? 'bg-primary text-white' 
-                    : isPast 
-                    ? 'bg-m3-primary-container text-primary' 
-                    : 'bg-m3-surface-container text-muted'
-                }`}
-                aria-current={isActive ? 'step' : undefined}
-              >
-                {isPast ? '✓' : step.num}
+    <nav aria-label="Booking progress" className="mb-8 sm:mb-10 pb-6 border-b border-[#E6DDD2]">
+      <ol className="flex items-start w-full">
+        {steps.map((step, idx) => {
+          const isActive = currentStep === step.num;
+          const isPast = currentStep > step.num;
+          const isLast = idx === steps.length - 1;
+          const StepIcon = step.Icon;
+
+          return (
+            <li
+              key={step.num}
+              className={isLast ? 'shrink-0' : 'flex-1 min-w-0'}
+              aria-current={isActive ? 'step' : undefined}
+            >
+              {/* Top row: Circle indicator + horizontal progress connector */}
+              <div className="flex items-center">
+                {isPast ? (
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black text-white flex items-center justify-center shrink-0 transition-colors">
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                  </div>
+                ) : isActive ? (
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full p-[2.5px] border-[1.5px] border-yellow-400 shrink-0 transition-all">
+                    <div className="w-full h-full rounded-full bg-yellow-400 text-black flex items-center justify-center">
+                      <StepIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.2]" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-[#D8CFC4] text-[#8C7A70] flex items-center justify-center shrink-0 transition-colors">
+                    <StepIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2]" />
+                  </div>
+                )}
+
+                {!isLast && (
+                  <div className="flex-1 mx-2 sm:mx-3.5 md:mx-5 min-w-[0.75rem]">
+                    <div className="h-1 w-full rounded-full bg-[#E6DDD2] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isPast
+                            ? 'w-full bg-black'
+                            : isActive
+                            ? 'w-1/2 bg-yellow-400'
+                            : 'w-0'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
-              <span className={`ml-2 sm:ml-3 text-xs sm:text-sm whitespace-nowrap transition-colors ${
-                isActive 
-                  ? 'inline text-primary font-bold' 
-                  : isPast 
-                  ? 'hidden sm:inline text-foreground font-medium' 
-                  : 'hidden sm:inline text-muted font-normal'
-              }`}>
-                {step.label}
-              </span>
-            </div>
-            {idx < steps.length - 1 && (
-              <div 
-                className={`flex-1 h-1 rounded-full mx-1.5 sm:mx-3 md:mx-4 min-w-[0.75rem] transition-colors ${
-                  isPast ? 'bg-primary' : 'bg-m3-surface-container'
-                }`} 
-              />
-            )}
-          </React.Fragment>
-        );
-      })}
-    </div>
+
+              {/* Bottom labels aligned under circle */}
+              <div className="mt-2.5 pr-1">
+                <div
+                  className={`text-[9px] sm:text-[11px] font-semibold uppercase tracking-wider ${
+                    isPast || isActive ? 'text-[#786C65]' : 'text-[#9A8E86]'
+                  }`}
+                >
+                  Step {step.num}
+                </div>
+                <div
+                  className={`text-[11px] sm:text-sm leading-tight mt-0.5 ${
+                    isPast || isActive
+                      ? 'font-bold text-black'
+                      : 'font-medium text-[#8C7A70]'
+                  }`}
+                >
+                  {step.label}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

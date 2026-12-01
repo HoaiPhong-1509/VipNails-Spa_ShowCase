@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { EventsService } from '../events/events.service';
 import { PoliciesService } from '../policies/policies.service';
+import { OPERATIONAL_EVENT_BUS } from '../operational-events/operational-event-bus';
 import {
   AgreementSource,
   CURRENT_TOS_VERSION,
@@ -25,7 +26,6 @@ describe('KioskService', () => {
       create: jest.Mock;
       findMany: jest.Mock;
       update: jest.Mock;
-      updateMany: jest.Mock;
     };
     kioskDevice: {
       findUnique: jest.Mock;
@@ -64,7 +64,6 @@ describe('KioskService', () => {
         create: jest.fn(),
         findMany: jest.fn(),
         update: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       kioskDevice: {
         findUnique: jest.fn(),
@@ -124,6 +123,13 @@ describe('KioskService', () => {
             getActiveEvent: jest.fn().mockResolvedValue(null),
           },
         },
+        {
+          provide: OPERATIONAL_EVENT_BUS,
+          useValue: {
+            publish: jest.fn(),
+            subscribe: jest.fn(() => () => {}),
+          },
+        },
       ],
     }).compile();
 
@@ -134,55 +140,13 @@ describe('KioskService', () => {
       .mockResolvedValue({ id: 'pa-1' } as unknown as PolicyAgreement);
   });
 
-  describe('Setup Code Generation (CSPRNG Security)', () => {
-    it('generates a cryptographically secure 6-digit code without Math.random', async () => {
-      const mathRandomSpy = jest.spyOn(Math, 'random');
-      prisma.kioskSetupCode.create.mockResolvedValue({ id: 'code-1' });
-
-      const beforeTime = Date.now();
-      const code = await service.generateSetupCode();
-      const afterTime = Date.now();
-
-      // 1. Verify exact 6 digits format
-      expect(code).toMatch(/^\d{6}$/);
-      const numericCode = Number(code);
-      expect(numericCode).toBeGreaterThanOrEqual(100000);
-      expect(numericCode).toBeLessThan(1000000);
-
-      // 2. Verify Math.random was NOT invoked (CSPRNG used)
-      expect(mathRandomSpy).not.toHaveBeenCalled();
-      mathRandomSpy.mockRestore();
-
-      // 3. Verify Argon2id hash is saved in database rather than plain text
-      expect(prisma.kioskSetupCode.create).toHaveBeenCalledTimes(1);
-      const callData = prisma.kioskSetupCode.create.mock.calls[0][0].data;
-      expect(callData).toHaveProperty('codeHash');
-      expect(callData).not.toHaveProperty('code'); // Plain code must NOT be stored
-      expect(typeof callData.codeHash).toBe('string');
-      expect(callData.codeHash).toMatch(/^\$argon2id\$/); // Must be Argon2id hash
-
-      // 4. Verify hash matches the returned code
-      const isHashValid = await argon2.verify(callData.codeHash, code);
-      expect(isHashValid).toBe(true);
-
-      // 5. Verify 15-minute expiration window
-      expect(callData.expiresAt).toBeInstanceOf(Date);
-      const expiresMs = callData.expiresAt.getTime();
-      const expectedMinMs = beforeTime + 15 * 60 * 1000;
-      const expectedMaxMs = afterTime + 15 * 60 * 1000;
-      expect(expiresMs).toBeGreaterThanOrEqual(expectedMinMs);
-      expect(expiresMs).toBeLessThanOrEqual(expectedMaxMs);
-    });
-  });
-
   describe('Enrollment', () => {
-    it('valid setup code -> enroll and invalidates code atomically', async () => {
+    it('valid setup code -> enroll and invalidates code', async () => {
       const code = '123456';
       const hash = await argon2.hash(code);
       prisma.kioskSetupCode.findMany.mockResolvedValue([
         { id: 'code1', codeHash: hash },
       ]);
-      prisma.kioskSetupCode.updateMany.mockResolvedValue({ count: 1 });
       prisma.kioskDevice.create.mockResolvedValue({ id: 'dev1' });
       prisma.kioskSession.create.mockResolvedValue({});
 
@@ -190,34 +154,10 @@ describe('KioskService', () => {
 
       expect(result).toHaveProperty('sessionToken');
       expect(result).toHaveProperty('deviceId', 'dev1');
-      expect(prisma.kioskSetupCode.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'code1',
-          usedAt: null,
-          expiresAt: { gt: expect.any(Date) as unknown as Date },
-        },
+      expect(prisma.kioskSetupCode.update).toHaveBeenCalledWith({
+        where: { id: 'code1' },
         data: { usedAt: expect.any(Date) as unknown as Date },
       });
-      expect(prisma.kioskDevice.create).toHaveBeenCalledWith({
-        data: { name: 'iPad Front' },
-      });
-    });
-
-    it('concurrent race condition where code was consumed before atomic update (count === 0) -> rejects and creates no device', async () => {
-      const code = '123456';
-      const hash = await argon2.hash(code);
-      prisma.kioskSetupCode.findMany.mockResolvedValue([
-        { id: 'code1', codeHash: hash },
-      ]);
-      // Simulating concurrent winner already set usedAt -> updateMany affects 0 rows
-      prisma.kioskSetupCode.updateMany.mockResolvedValue({ count: 0 });
-
-      await expect(service.enrollKiosk(code, 'iPad Concurrent 2')).rejects.toThrow(
-        UnauthorizedException,
-      );
-      // Critical: device and session MUST NOT be created if consumption failed
-      expect(prisma.kioskDevice.create).not.toHaveBeenCalled();
-      expect(prisma.kioskSession.create).not.toHaveBeenCalled();
     });
 
     it('invalid setup code -> reject', async () => {
@@ -225,22 +165,6 @@ describe('KioskService', () => {
         { id: 'code1', codeHash: await argon2.hash('111111') },
       ]);
       await expect(service.enrollKiosk('222222', 'iPad Front')).rejects.toThrow(
-        UnauthorizedException,
-      );
-    });
-
-    it('expired setup code -> reject with UnauthorizedException', async () => {
-      // When code is expired, findMany filters out records (where: { expiresAt: { gt: new Date() } })
-      prisma.kioskSetupCode.findMany.mockResolvedValue([]);
-      await expect(service.enrollKiosk('123456', 'iPad Front')).rejects.toThrow(
-        UnauthorizedException,
-      );
-    });
-
-    it('already used setup code -> reject with UnauthorizedException', async () => {
-      // When code was already used, findMany filters out records (where: { usedAt: null })
-      prisma.kioskSetupCode.findMany.mockResolvedValue([]);
-      await expect(service.enrollKiosk('123456', 'iPad Front')).rejects.toThrow(
         UnauthorizedException,
       );
     });

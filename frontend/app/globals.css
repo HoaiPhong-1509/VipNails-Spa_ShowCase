@@ -1,34 +1,37 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #FFF5F7;
+  --color-background: #FCFAF6;
   --color-surface: #FFFFFF;
-  --color-surface-pink: #FCF0F2;
-  --color-primary: #8C2E4B;
-  --color-primary-hover: #73233C;
-  --color-secondary: #78716C;
-  --color-accent: #8C2E4B;
-  --color-accent-hover: #73233C;
-  --color-on-accent: #FFFFFF;
-  --color-foreground: #1C1917;
-  --color-muted: #7A7274;
-  --color-default: #F8E1E6;
-  --color-border-pink: #F8E1E6;
+  --color-surface-pink: #F3EDE2;
+  --color-primary: #382A25;
+  --color-primary-hover: #4A3832;
+  --color-secondary: #8C7A70;
+  --color-accent: #B45309;
+  --color-accent-hover: #92400E;
+  --color-on-accent: #000000;
+  --color-foreground: #261C19;
+  --color-muted: #7C6E66;
+  --color-default: #E6DDD2;
+  --color-border-pink: #E6DDD2;
   --color-success: #15803D;
   --color-error: #B91C1C;
-  --color-focus: #8C2E4B;
+  --color-focus: #FACC15;
   
   /* Material 3 Tonal Containers */
   --color-m3-surface: #FFFFFF;
-  --color-m3-surface-container-low: #FDF4F6;
-  --color-m3-surface-container: #F8EAEF;
-  --color-m3-surface-container-high: #F2DEE4;
-  --color-m3-surface-container-highest: #E8CED6;
-  --color-m3-primary-container: #FCE8EE;
-  --color-m3-on-primary-container: #5C152B;
+  --color-m3-surface-container-low: #FAF6F0;
+  --color-m3-surface-container: #F2EAE0;
+  --color-m3-surface-container-high: #E7DCD0;
+  --color-m3-surface-container-highest: #D8CAB9;
+  --color-m3-primary-container: #FEF3C7;
+  --color-m3-on-primary-container: #78350F;
 
   --font-sans: var(--font-inter);
   --font-serif: var(--font-cormorant);
+
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -37,6 +40,25 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
 }
 
 .reveal-hidden {
@@ -61,5 +83,22 @@
 
 .animate-circle-sweep {
   animation: circleSweep1s 1000ms linear forwards;
+}
+
+@layer base {
+  button,
+  [role="button"],
+  a {
+    outline: none;
+  }
+
+  button:focus,
+  button:focus-visible,
+  [role="button"]:focus,
+  [role="button"]:focus-visible,
+  a:focus,
+  a:focus-visible {
+    outline: none;
+  }
 }
 

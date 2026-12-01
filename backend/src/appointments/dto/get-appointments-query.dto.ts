@@ -10,12 +10,12 @@ export class GetAppointmentsQueryDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 50 })
+  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 500 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(50)
+  @Max(500)
   limit?: number = 10;
 
   @ApiPropertyOptional({
@@ -27,6 +27,26 @@ export class GetAppointmentsQueryDto {
     typeof value === 'string' ? value.trim() : undefined,
   )
   date?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by range start date (YYYY-MM-DD)',
+  })
+  @IsOptional()
+  @IsString()
+  @Transform(({ value }: { value: unknown }): string | undefined =>
+    typeof value === 'string' ? value.trim() : undefined,
+  )
+  startDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by range end date (YYYY-MM-DD)',
+  })
+  @IsOptional()
+  @IsString()
+  @Transform(({ value }: { value: unknown }): string | undefined =>
+    typeof value === 'string' ? value.trim() : undefined,
+  )
+  endDate?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by appointment status or ALL',

@@ -14,7 +14,7 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "VIP NAILS & SPA",
+  title: "VIP Nails & Spa",
   description: "Premium Nail Salon & Spa",
   icons: {
     icon: [

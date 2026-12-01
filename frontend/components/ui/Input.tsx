@@ -6,25 +6,27 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className = "", label, error, id, ...props }, ref) => {
+  ({ className = "", label, error, id, required, ...props }, ref) => {
     const generatedId = React.useId();
     const inputId = id || generatedId;
     return (
       <div className="w-full flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-xs font-bold uppercase tracking-wider text-muted">
-            {label}
+          <label htmlFor={inputId} className="text-xs font-semibold text-slate-700 select-none flex items-center justify-between">
+            <span>{label}</span>
+            {required && <span className="text-rose-500 font-bold ml-1">*</span>}
           </label>
         )}
         <input
           id={inputId}
           ref={ref}
-          className={`w-full rounded-2xl border-0 bg-m3-surface-container px-4 py-3 text-sm text-foreground placeholder:text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-none transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
-            error ? "bg-red-50 text-error focus:ring-error/30" : ""
+          required={required}
+          className={`w-full rounded-lg bg-slate-50 border border-slate-200/80 px-3.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+            error ? "border-rose-300 bg-rose-50/50 text-rose-900 focus:ring-rose-500/20 focus:border-rose-500" : ""
           } ${className}`}
           {...props}
         />
-        {error && <span className="text-xs font-medium text-error mt-0.5">{error}</span>}
+        {error && <span className="text-xs font-medium text-rose-600 mt-0.5">{error}</span>}
       </div>
     );
   }

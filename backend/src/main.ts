@@ -1,4 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
+import './load-env';
+import express, { Request, Response, NextFunction } from 'express';
+import * as path from 'path';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
@@ -12,6 +14,8 @@ async function bootstrap() {
   validateAppOrigin(process.env.APP_ORIGIN, process.env.NODE_ENV);
 
   const app = await NestFactory.create(AppModule);
+
+  app.enableShutdownHooks();
 
   app.setGlobalPrefix('api');
 
@@ -31,6 +35,13 @@ async function bootstrap() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
+
+  const uploadDir = path.resolve(
+    process.cwd(),
+    process.env.UPLOAD_DIR ||
+      (process.platform === 'win32' ? '../uploads' : '/app/uploads'),
+  );
+  app.use('/media', express.static(uploadDir));
 
   app.use(cookieParser());
 

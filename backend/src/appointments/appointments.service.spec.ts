@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AppointmentsService } from './appointments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PoliciesService } from '../policies/policies.service';
+import { OPERATIONAL_EVENT_BUS } from '../operational-events/operational-event-bus';
 import { CURRENT_TOS_VERSION } from '../policies/constants/policies.constant';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma, AppointmentStatus, AppointmentSource } from '@prisma/client';
@@ -67,6 +68,13 @@ describe('AppointmentsService - Matrix', () => {
         AppointmentsService,
         PoliciesService,
         { provide: PrismaService, useValue: mockPrisma },
+        {
+          provide: OPERATIONAL_EVENT_BUS,
+          useValue: {
+            publish: jest.fn(),
+            subscribe: jest.fn(() => () => {}),
+          },
+        },
       ],
     }).compile();
 
@@ -473,7 +481,9 @@ describe('AppointmentsService - Matrix', () => {
         expect.objectContaining({
           skip: 20,
           take: 20,
-          where: {}, // No date constraint, but skip & take are strictly applied!
+          where: {
+            AND: [{ guests: { some: { services: { some: {} } } } }],
+          },
         }),
       );
     });
@@ -989,6 +999,174 @@ describe('AppointmentsService - Matrix', () => {
       expect(searchObj.OR).toContainEqual({
         customer: { normalizedPhone: { contains: '5551234567' } },
       });
+    });
+  });
+
+  describe('createAppointment Operational Realtime Events (BOOKING_CREATED)', () => {
+    it('emits BOOKING_CREATED strictly AFTER transaction commit with zero PII', async () => {
+      const eventBus = service['operationalEventBus'] as unknown as {
+        publish: jest.Mock;
+      };
+      const callOrder: string[] = [];
+
+      mockPrisma.$transaction.mockImplementation(
+        async (cb: (tx: any) => Promise<any>) => {
+          const tx = {
+            $executeRawUnsafe: mockPrisma.$executeRawUnsafe,
+            customer: {
+              upsert: jest
+                .fn()
+                .mockResolvedValue({ id: 'cust-1', email: 'vip@example.com' }),
+            },
+            appointment: {
+              findUnique: mockPrisma.appointment.findUnique,
+              findMany: mockPrisma.appointment.findMany,
+              create: jest.fn().mockResolvedValue({
+                id: 'appt-realtime-1',
+                customerName: 'Secret Name',
+                customerPhone: '5559998888',
+                startAt: new Date('2026-10-15T14:00:00.000Z'),
+                endAt: new Date('2026-10-15T15:10:00.000Z'),
+                partySize: 1,
+                createdAt: new Date('2026-10-14T10:00:05.000Z'),
+              }),
+              aggregate: mockPrisma.appointment.aggregate,
+            },
+            policyAgreement: {
+              create: jest.fn().mockResolvedValue({ id: 'pa-1' }),
+            },
+          };
+          const res = await cb(tx);
+          expect(eventBus.publish).not.toHaveBeenCalled();
+          callOrder.push('tx_committed');
+          return res;
+        },
+      );
+
+      eventBus.publish.mockImplementation(() => {
+        callOrder.push('event_published');
+      });
+
+      const created = await service.createAppointment({
+        ...validDto,
+        customerName: 'Secret Name',
+        customerPhone: '5559998888',
+        customerEmail: 'secret@example.com',
+        notes: 'Private note',
+      });
+
+      expect(created.id).toBe('appt-realtime-1');
+      expect(callOrder).toEqual(['tx_committed', 'event_published']);
+      expect(eventBus.publish).toHaveBeenCalledTimes(1);
+
+      const published = eventBus.publish.mock.calls[0][0];
+      expect(published).toEqual({
+        eventId: 'booking:appt-realtime-1',
+        eventType: 'BOOKING_CREATED',
+        occurredAt: '2026-10-14T10:00:05.000Z',
+        appointmentId: 'appt-realtime-1',
+        source: 'ONLINE',
+      });
+      const serialized = JSON.stringify(published);
+      expect(serialized).not.toContain('Secret Name');
+      expect(serialized).not.toContain('5559998888');
+      expect(serialized).not.toContain('secret@example.com');
+      expect(serialized).not.toContain('Private note');
+    });
+
+    it('does NOT emit on in-transaction idempotency replay', async () => {
+      const eventBus = service['operationalEventBus'] as unknown as {
+        publish: jest.Mock;
+      };
+      const payloadHash = policiesService.computePayloadHash({
+        startAt: validDto.startAt,
+        customerName: validDto.customerName,
+        customerPhone: validDto.customerPhone,
+        customerEmail: null,
+        partySize: validDto.partySize,
+        guests: validDto.guests,
+        notes: null,
+        acceptedTerms: validDto.acceptedTerms,
+        clientPolicyVersion: validDto.clientPolicyVersion,
+      });
+      mockPrisma.appointment.findUnique.mockResolvedValue({
+        id: 'existing-idem',
+        payloadHash,
+      });
+
+      const res = await service.createAppointment(validDto);
+      expect(res.id).toBe('existing-idem');
+      expect(eventBus.publish).not.toHaveBeenCalled();
+    });
+
+    it('does NOT emit on P2002 unique constraint recovery', async () => {
+      const eventBus = service['operationalEventBus'] as unknown as {
+        publish: jest.Mock;
+      };
+      mockPrisma.appointment.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique', {
+          code: 'P2002',
+          clientVersion: '6',
+        }),
+      );
+      const payloadHash = policiesService.computePayloadHash({
+        startAt: validDto.startAt,
+        customerName: validDto.customerName,
+        customerPhone: validDto.customerPhone,
+        customerEmail: null,
+        partySize: validDto.partySize,
+        guests: validDto.guests,
+        notes: null,
+        acceptedTerms: validDto.acceptedTerms,
+        clientPolicyVersion: validDto.clientPolicyVersion,
+      });
+      mockPrisma.appointment.findUnique.mockResolvedValue({
+        id: 'existing-p2002',
+        payloadHash,
+      });
+
+      const res = await service.createAppointment(validDto);
+      expect(res.id).toBe('existing-p2002');
+      expect(eventBus.publish).not.toHaveBeenCalled();
+    });
+
+    it('does NOT emit when booking fails or transaction rolls back', async () => {
+      const eventBus = service['operationalEventBus'] as unknown as {
+        publish: jest.Mock;
+      };
+      mockPrisma.appointment.aggregate.mockResolvedValue({
+        _sum: { partySize: 5 },
+      });
+
+      await expect(service.createAppointment(validDto)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(eventBus.publish).not.toHaveBeenCalled();
+
+      mockPrisma.appointment.aggregate.mockResolvedValue({
+        _sum: { partySize: 0 },
+      });
+      mockPrisma.appointment.create.mockRejectedValue(
+        new Error('DB write error'),
+      );
+
+      await expect(service.createAppointment(validDto)).rejects.toThrow(
+        'DB write error',
+      );
+      expect(eventBus.publish).not.toHaveBeenCalled();
+    });
+
+    it('never fails a committed booking if operationalEventBus.publish throws', async () => {
+      const eventBus = service['operationalEventBus'] as unknown as {
+        publish: jest.Mock;
+      };
+      eventBus.publish.mockImplementation(() => {
+        throw new Error('Event bus error');
+      });
+
+      const created = await service.createAppointment(validDto);
+      expect(created.id).toBe('appt-new');
+      expect(eventBus.publish).toHaveBeenCalledTimes(1);
     });
   });
 });
