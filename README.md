@@ -1,7 +1,6 @@
 # VIP Nails & Spa — Nền tảng đặt lịch & vận hành salon
 
-Bản showcase của hệ thống salon thực tế, đã lược bỏ dữ liệu nhạy cảm và thay bằng
-dữ liệu demo. Toàn bộ tên, email, số điện thoại, địa chỉ và giá trong repo là hư cấu.
+Bản showcase của hệ thống salon thực tế
 
 Monorepo gồm backend **NestJS + Prisma/PostgreSQL** và frontend **Next.js App Router**,
 bao phủ trọn quy trình: website → đặt lịch → check-in tại quầy → quản lý hàng đợi →
@@ -122,12 +121,6 @@ npm run test:e2e
 `run-db-push.js` và `run-e2e.js` chỉ chấp nhận host loopback và database tên chính xác
 `vipnails_test`; không tự chạy migration và không nhận flag Prisma tuỳ ý.
 
-## Lưu ý dữ liệu
-
-- Không có `.env`, API key, dump DB, uploads hay dữ liệu khách hàng thật.
-- Domain/email/số điện thoại/địa chỉ đều dùng `example.com`, số `555`, `Metropolis`.
-- Hình ảnh chỉ là asset thương hiệu dạng stock.
-- Khi dùng lại, hãy thay toàn bộ giá trị mẫu, rotate token và seed database mới.
 
 ## Tài liệu
 
