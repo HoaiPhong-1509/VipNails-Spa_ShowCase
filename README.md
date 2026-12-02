@@ -47,8 +47,7 @@ infrastructure/  Docker Compose cho PostgreSQL test
 
 ```bash
 # 1. Khởi động database demo
-docker compose --project-name vipnails-showcase \
-  -f infrastructure/docker-compose.example.yml up -d postgres
+docker compose --project-name vipnails-showcase -f infrastructure/docker-compose.example.yml up -d postgres
 
 # 2. Tạo file môi trường
 cp .env.example .env
