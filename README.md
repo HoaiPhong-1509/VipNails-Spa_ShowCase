@@ -132,3 +132,7 @@ npm run test:e2e
 ---
 
 Dùng cho mục đích portfolio/đánh giá. Tên thương hiệu và nhận diện hình ảnh thuộc về chủ sở hữu.
+
+## Giao diện hệ thống
+
+| ![Booking](docs/images/booking-ui.png) | ![Kiosk](docs/images/kiosk-checkin.png) | ![Admin](docs/images/notifications-admin.png) | ![Admin](docs/images/dashboard-admin.png) | ![Admin](docs/images/appointments-admin.png)
