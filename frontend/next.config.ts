@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
+// `standalone` emits .next/standalone for the Docker image, but Vercel's Next.js 16
+// build-output tracer expects the default output layout. Enabling it on Vercel makes
+// `onBuildComplete` fail looking for .next/next-server.js.nft.json.
+const isVercel = Boolean(process.env.VERCEL);
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: isVercel ? undefined : "standalone",
   images: {
     formats: ['image/avif', 'image/webp'],
   },
