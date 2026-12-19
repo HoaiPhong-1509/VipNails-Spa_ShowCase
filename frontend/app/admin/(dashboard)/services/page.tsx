@@ -3,13 +3,18 @@
 import * as React from "react";
 import { fetchApi } from "../../../../lib/api-client";
 import { Button } from "../../../../components/ui/Button";
+import { ButtonGroup } from "../../../../components/ui/ButtonGroup";
+import { EmptyState } from "../../../../components/ui/EmptyState";
 import { Input } from "../../../../components/ui/Input";
+import { SearchField } from "../../../../components/ui/SearchField";
+import { SegmentedControl } from "../../../../components/ui/SegmentedControl";
 import { Select } from "../../../../components/ui/Select";
+import { Textarea } from "../../../../components/ui/Textarea";
 import { Alert } from "../../../../components/ui/Alert";
 import { ConfirmModal } from "../../../../components/ui/ConfirmModal";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { AdminMobileFAB, type MobileFabAction, type MobileFabFilterGroup } from "../../../../components/admin/AdminMobileFAB";
-import { Plus, ChevronDown, ChevronRight, Edit2, Trash2, Search, X, RefreshCw, Eye, EyeOff } from "lucide-react";
+import { Plus, ChevronDown, ChevronRight, Edit2, Trash2, X, RefreshCw, Eye, EyeOff } from "lucide-react";
 
 type Category = { id: string; name: string; isActive: boolean; orderIndex: number; };
 type Service = { id: string; categoryId: string; name: string; description?: string | null; price: string; priceType: "FIXED" | "STARTING_AT" | "VARIES"; durationMinutes: number; isActive: boolean; orderIndex: number; variantName?: string };
@@ -362,15 +367,18 @@ export default function AdminServicesPage() {
         badge="Catalog"
         title="Services Menu"
       >
-        <button
+        <Button
+          type="button"
+          variant="accent"
+          size="sm"
           onClick={() => {
             setNewCategoryName("");
             setIsAddingCategory(true);
           }}
-          className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all cursor-pointer"
+          className="hidden md:inline-flex"
         >
           <Plus className="w-4 h-4" /> Add Category
-        </button>
+        </Button>
       </AdminPageHeader>
 
       {message && <Alert type={message.type} message={message.text} />}
@@ -379,40 +387,26 @@ export default function AdminServicesPage() {
       <div className="space-y-2">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* Search input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none stroke-[1.8]" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search services by name, variant, or category..."
-              className="w-full pl-10 pr-10 py-2 text-xs sm:text-sm bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 text-slate-900 placeholder:text-slate-400 font-medium transition-all"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
-                title="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField
+            wrapperClassName="flex-1 max-w-md"
+            aria-label="Search services by name, variant, or category"
+            value={searchTerm}
+            onValueChange={setSearchTerm}
+            placeholder="Search services by name, variant, or category..."
+          />
 
           {/* Status filter pills & count (Desktop) */}
-          <div className="hidden md:flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {(["ALL", "ACTIVE", "INACTIVE"] as const).map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${statusFilter === st
-                    ? "bg-blue-600 text-white"
-                    : "bg-white text-slate-600 border border-slate-200/80 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-              >
-                {st === "ALL" ? "All Status" : st === "ACTIVE" ? "Active" : "Inactive"}
-              </button>
-            ))}
+          <div className="hidden md:flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label="Filter services by status"
+              value={statusFilter}
+              onValueChange={(val) => setStatusFilter(val as "ALL" | "ACTIVE" | "INACTIVE")}
+              options={[
+                { value: "ALL", label: "All Status" },
+                { value: "ACTIVE", label: "Active" },
+                { value: "INACTIVE", label: "Inactive" },
+              ]}
+            />
 
             <span className="text-xs font-semibold text-slate-500 pl-1 hidden sm:inline">
               {filteredServices.length} {filteredServices.length === 1 ? "service" : "services"}
@@ -425,7 +419,7 @@ export default function AdminServicesPage() {
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-slate-400 font-medium">Active filters:</span>
             {searchTerm && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 Search: &ldquo;{searchTerm}&rdquo;
                 <button
                   type="button"
@@ -437,7 +431,7 @@ export default function AdminServicesPage() {
               </span>
             )}
             {statusFilter !== "ALL" && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 Status: {statusFilter === "ACTIVE" ? "Active" : "Inactive"}
                 <button
                   type="button"
@@ -464,8 +458,15 @@ export default function AdminServicesPage() {
 
       <div className="space-y-3.5">
         {displayedCategories.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-xl border border-slate-200/80 text-slate-400 text-sm font-semibold">
-            No services found {searchTerm ? `matching "${searchTerm}"` : "for the selected filter"}.
+          <div className="bg-white rounded-xl border border-slate-200/80">
+            <EmptyState
+              title="No services found"
+              description={
+                searchTerm
+                  ? `No services found matching "${searchTerm}".`
+                  : "No services found for the selected filter."
+              }
+            />
           </div>
         ) : (
           displayedCategories.map(cat => {
@@ -502,7 +503,7 @@ export default function AdminServicesPage() {
                         {catServices.length}
                       </span>
                       {!cat.isActive && (
-                        <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200/80 px-1.5 py-0.5 rounded-full font-semibold shrink-0">
+                        <span className="text-[10px] bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded-full font-semibold shrink-0">
                           Inactive
                         </span>
                       )}
@@ -510,57 +511,49 @@ export default function AdminServicesPage() {
                   </button>
 
                   {/* Category Actions */}
-                  <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewService({ name: "", variantName: "", description: "", price: "", priceType: "FIXED", durationMinutes: "30" });
-                        setAddingServiceToCatId(cat.id);
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
-                      title="Add service to this category"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Add Service</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditCategoryName(cat.name);
-                        setEditingCategoryId(cat.id);
-                      }}
-                      className="p-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200/80 transition-colors cursor-pointer inline-flex items-center gap-1"
-                      title="Rename category"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Rename</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCategory(cat)}
-                      className="p-1 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 transition-colors cursor-pointer inline-flex items-center gap-1"
-                      title={cat.isActive ? 'Deactivate category' : 'Activate category'}
-                    >
-                      {cat.isActive ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5 sm:hidden text-slate-500" />
-                          <span className="hidden sm:inline">Deactivate</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5 sm:hidden text-blue-600" />
-                          <span className="hidden sm:inline">Activate</span>
-                        </>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                      className="p-1 sm:p-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200/80 transition-colors cursor-pointer"
-                      title="Delete category"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="flex items-center shrink-0">
+                    <ButtonGroup
+                      size="sm"
+                      compactBelow="sm"
+                      label={`${cat.name} actions`}
+                      items={[
+                        {
+                          id: "add-service",
+                          label: "Add Service",
+                          icon: <Plus />,
+                          tone: "accent",
+                          onSelect: () => {
+                            setNewService({ name: "", variantName: "", description: "", price: "", priceType: "FIXED", durationMinutes: "30" });
+                            setAddingServiceToCatId(cat.id);
+                          },
+                        },
+                        {
+                          id: "rename",
+                          label: "Rename",
+                          icon: <Edit2 />,
+                          onSelect: () => {
+                            setEditCategoryName(cat.name);
+                            setEditingCategoryId(cat.id);
+                          },
+                        },
+                        {
+                          id: "toggle",
+                          label: cat.isActive ? "Deactivate" : "Activate",
+                          reserve: ["Deactivate", "Activate"],
+                          icon: cat.isActive ? <EyeOff /> : <Eye />,
+                          tone: cat.isActive ? "default" : "warning",
+                          onSelect: () => handleToggleCategory(cat),
+                        },
+                        {
+                          id: "delete",
+                          label: "Delete category",
+                          icon: <Trash2 />,
+                          iconOnly: true,
+                          tone: "danger",
+                          onSelect: () => handleDeleteCategory(cat.id, cat.name),
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -602,7 +595,7 @@ export default function AdminServicesPage() {
                                           {(groupSvcs.length > 1 || svc.variantName) ? (svc.variantName || 'Standard') : svc.name}
                                         </h4>
                                         {!svc.isActive && (
-                                          <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-50 text-rose-600 border border-rose-200/60 shrink-0">
+                                          <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-rose-50 text-rose-600 shrink-0">
                                             Hidden
                                           </span>
                                         )}
@@ -630,58 +623,46 @@ export default function AdminServicesPage() {
                                     </div>
 
                                     {/* Right: Actions */}
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditServiceState({
-                                            name: svc.name,
-                                            variantName: svc.variantName || "",
-                                            description: svc.description || "",
-                                            price: String(svc.price),
-                                            priceType: svc.priceType || "FIXED",
-                                            durationMinutes: String(svc.durationMinutes || "30")
-                                          });
-                                          setEditingServiceId(svc.id);
-                                        }}
-                                        className="p-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/80 transition-colors cursor-pointer inline-flex items-center gap-1"
-                                        title="Edit service"
-                                      >
-                                        <Edit2 className="w-3.5 h-3.5 text-slate-500" />
-                                        <span className="hidden sm:inline">Edit</span>
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleService(svc)}
-                                        className={`p-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1 ${
-                                          svc.isActive
-                                            ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-slate-200/80"
-                                            : "text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200/80"
-                                        }`}
-                                        title={svc.isActive ? "Hide service from booking" : "Show service in booking"}
-                                      >
-                                        {svc.isActive ? (
-                                          <>
-                                            <Eye className="w-3.5 h-3.5 text-slate-400" />
-                                            <span className="hidden sm:inline">Hide</span>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <EyeOff className="w-3.5 h-3.5 text-amber-600" />
-                                            <span className="hidden sm:inline">Show</span>
-                                          </>
-                                        )}
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteService(svc.id, svc.name)}
-                                        className="p-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200/80 transition-colors cursor-pointer"
-                                        title="Delete service"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
+                                    <div className="flex items-center shrink-0">
+                                      <ButtonGroup
+                                        size="sm"
+                                        compactBelow="sm"
+                                        label={`${svc.name} actions`}
+                                        items={[
+                                          {
+                                            id: "edit",
+                                            label: "Edit",
+                                            icon: <Edit2 />,
+                                            onSelect: () => {
+                                              setEditServiceState({
+                                                name: svc.name,
+                                                variantName: svc.variantName || "",
+                                                description: svc.description || "",
+                                                price: String(svc.price),
+                                                priceType: svc.priceType || "FIXED",
+                                                durationMinutes: String(svc.durationMinutes || "30"),
+                                              });
+                                              setEditingServiceId(svc.id);
+                                            },
+                                          },
+                                          {
+                                            id: "toggle",
+                                            label: svc.isActive ? "Hide" : "Show",
+                                            reserve: ["Hide", "Show"],
+                                            icon: svc.isActive ? <Eye /> : <EyeOff />,
+                                            tone: svc.isActive ? "default" : "warning",
+                                            onSelect: () => handleToggleService(svc),
+                                          },
+                                          {
+                                            id: "delete",
+                                            label: "Delete service",
+                                            icon: <Trash2 />,
+                                            iconOnly: true,
+                                            tone: "danger",
+                                            onSelect: () => handleDeleteService(svc.id, svc.name),
+                                          },
+                                        ]}
+                                      />
                                     </div>
                                   </div>
                                 ))}
@@ -904,15 +885,12 @@ export default function AdminServicesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Description (Optional)
-                    </label>
-                    <textarea
+                    <Textarea
+                      label="Description (Optional)"
                       rows={3}
                       placeholder="e.g. Includes classic manicure, hot towel, paraffin bath & high-gloss polish..."
                       value={newService.description}
                       onChange={(e) => setNewService({ ...newService, description: e.target.value })}
-                      className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors resize-none"
                     />
                   </div>
                 </div>
@@ -956,14 +934,16 @@ export default function AdminServicesPage() {
                     Edit Service
                   </h3>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setEditingServiceId(null)}
                   aria-label="Close dialog"
-                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  className="w-8 px-0 text-slate-500 shrink-0"
                 >
                   <X className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
 
               {/* Form */}
@@ -1027,15 +1007,12 @@ export default function AdminServicesPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Description (Optional)
-                    </label>
-                    <textarea
+                    <Textarea
+                      label="Description (Optional)"
                       rows={3}
                       placeholder="e.g. Includes classic manicure, hot towel, paraffin bath & high-gloss polish..."
                       value={editServiceState.description}
                       onChange={(e) => setEditServiceState({ ...editServiceState, description: e.target.value })}
-                      className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors resize-none"
                     />
                   </div>
                 </div>

@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename);
 const bookingPagePath = path.resolve(__dirname, "../app/(public)/book/page.tsx");
 const kioskContentPath = path.resolve(__dirname, "../components/kiosk/CheckinContent.tsx");
 const policiesConstPath = path.resolve(__dirname, "../lib/constants/policies.ts");
+const arcAlertPath = path.resolve(__dirname, "../components/arc/alert/alert.tsx");
+const arcToastPath = path.resolve(__dirname, "../components/arc/toast-stack/toast-stack.tsx");
 
 test("Phase 2B.1 — Frontend Consent UI Verification Suite", async (t) => {
   assert.ok(fs.existsSync(bookingPagePath), "Booking page must exist");
@@ -17,7 +19,7 @@ test("Phase 2B.1 — Frontend Consent UI Verification Suite", async (t) => {
   assert.ok(fs.existsSync(policiesConstPath), "Frontend policies constants must exist");
 
   const bookingContent = fs.readFileSync(bookingPagePath, "utf-8");
-  const kioskContent = fs.readFileSync(kioskContentPath, "utf-8");
+  const kioskContent = fs.readFileSync(kioskContentPath, "utf-8").replace(/\r\n/g, "\n");
   const policiesContent = fs.readFileSync(policiesConstPath, "utf-8");
 
   await t.test("1. Checkboxes default to unselected (opt-in by default is prohibited)", () => {
@@ -99,7 +101,7 @@ test("Phase 2B.1 — Frontend Consent UI Verification Suite", async (t) => {
   await t.test("4. Backend rejection handling & form retention without data loss", () => {
     // Online booking stays on review step when submission fails
     assert.ok(
-      bookingContent.includes("setGlobalError(msg || "),
+      bookingContent.includes("showToast(msg || "),
       "Online booking must display backend error message on failure"
     );
 
@@ -203,8 +205,15 @@ test("Phase 2B.1 — Frontend Consent UI Verification Suite", async (t) => {
       "Online booking checkbox must announce error via aria-describedby"
     );
     assert.ok(
-      bookingContent.includes("id=\"booking-terms-error\"") && bookingContent.includes("role=\"alert\""),
-      "Online booking error element must have role='alert'"
+      bookingContent.includes("id=\"booking-terms-error\"") && bookingContent.includes("<Alert"),
+      "Online booking error element must render Alert component"
+    );
+    const arcAlertContent = fs.readFileSync(arcAlertPath, "utf-8");
+    const arcToastContent = fs.readFileSync(arcToastPath, "utf-8");
+    assert.ok(
+      arcAlertContent.includes('role={tone === "danger" ? "alert" : "status"}') &&
+        arcToastContent.includes('role={toast.type === "error" ? "alert" : "status"}'),
+      "Alert and ToastStack components must announce errors with role='alert'"
     );
 
     // Kiosk accessibility

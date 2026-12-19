@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { TermsContent } from "../legal/TermsContent";
 import { PrivacyContent } from "../legal/PrivacyContent";
+import { Button } from "../ui/Button";
+import { SegmentedControl } from "../ui/SegmentedControl";
 
 export type KioskPolicyType = "terms" | "privacy";
 
@@ -95,7 +97,7 @@ export function KioskPolicyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 md:p-8 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
+      className="arc-ui-ops fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 md:p-8 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -108,38 +110,23 @@ export function KioskPolicyModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="kiosk-policy-title"
-        className="w-full max-w-3xl max-h-[90vh] max-h-[90dvh] bg-[#FCFAF6] rounded-xl shadow-2xl border border-[#E6DDD2] flex flex-col overflow-hidden text-[#261C19] animate-in zoom-in-95 duration-200"
+        className="w-full max-w-3xl max-h-[90vh] max-h-[90dvh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden text-slate-900 animate-in zoom-in-95 duration-200"
       >
         <h2 id="kiosk-policy-title" className="sr-only">
           {title}
         </h2>
 
         {/* Sticky Tab Switcher & Close Button Row */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#E6DDD2] bg-[#FAF6F0] px-5 sm:px-8 py-3 sticky top-0 z-20 shrink-0">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActivePolicy("terms")}
-              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all focus:outline-none cursor-pointer ${
-                isTerms
-                  ? "bg-[#261C19] text-white"
-                  : "text-[#786C65] hover:text-[#261C19] hover:bg-white border border-transparent hover:border-[#E6DDD2]"
-              }`}
-            >
-              Terms of Service
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePolicy("privacy")}
-              className={`px-4 py-2 rounded-md text-xs sm:text-sm font-semibold transition-all focus:outline-none cursor-pointer ${
-                !isTerms
-                  ? "bg-[#261C19] text-white"
-                  : "text-[#786C65] hover:text-[#261C19] hover:bg-white border border-transparent hover:border-[#E6DDD2]"
-              }`}
-            >
-              Privacy Policy
-            </button>
-          </div>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 sm:px-8 py-3 sticky top-0 z-20 shrink-0">
+          <SegmentedControl
+            label="Policy document"
+            value={activePolicy}
+            onValueChange={(next) => setActivePolicy(next as KioskPolicyType)}
+            options={[
+              { value: "terms", label: "Terms of Service" },
+              { value: "privacy", label: "Privacy Policy" },
+            ]}
+          />
 
           {/* Close button with large touch target (>= 44px) for touch screens */}
           <button
@@ -147,7 +134,7 @@ export function KioskPolicyModal({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="w-11 h-11 rounded-lg bg-white border border-[#E6DDD2] hover:border-[#261C19] active:scale-95 text-[#261C19] flex items-center justify-center transition-all focus:outline-none shrink-0 cursor-pointer"
+            className="w-11 h-11 rounded-lg bg-white border border-slate-200 hover:border-slate-900 active:scale-95 text-slate-900 flex items-center justify-center transition-all focus:outline-none shrink-0 cursor-pointer"
           >
             <X size={20} className="stroke-[2]" />
           </button>
@@ -169,17 +156,19 @@ export function KioskPolicyModal({
         </div>
 
         {/* Sticky Footer with a clear Close button */}
-        <div className="px-5 sm:px-8 py-3.5 border-t border-[#E6DDD2] bg-[#FCFAF6] flex items-center justify-between shrink-0">
-          <span className="text-xs text-[#786C65] hidden sm:inline">
+        <div className="px-5 sm:px-8 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+          <span className="text-xs text-slate-600 hidden sm:inline">
             Tap outside or click Close to return to check-in
           </span>
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="lg"
             onClick={onClose}
-            className="w-full sm:w-auto px-8 py-3 rounded-lg bg-[#261C19] text-white font-semibold text-sm uppercase tracking-wider hover:bg-[#382A25] active:scale-[0.99] transition-all focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto px-8 uppercase tracking-wider"
           >
             CLOSE
-          </button>
+          </Button>
         </div>
       </div>
     </div>

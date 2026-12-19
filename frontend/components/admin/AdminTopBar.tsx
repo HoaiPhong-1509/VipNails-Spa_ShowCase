@@ -22,11 +22,19 @@ import {
   Settings,
   Shield,
   LogOut,
+  Menu,
+  ChevronRight,
+  SunMoon,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api-client";
+import { Badge } from "../ui/Badge";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { Drawer, DrawerContent } from "../ui/Drawer";
+import { ThemeSwitch } from "../ui/ThemeSwitch";
 import { format, parseISO } from "date-fns";
+import { useAdminTheme } from "./AdminThemeContext";
 import { NotificationBell } from "./notifications/NotificationBell";
+import { useNotifications } from "./notifications/NotificationContext";
 
 interface AdminUserMe {
   user?: {
@@ -190,25 +198,40 @@ function formatStatus(status?: string): string {
 function getStatusBadgeClass(status?: string): string {
   switch (status) {
     case "PENDING":
-      return "bg-amber-50 text-amber-700 border-amber-200/80";
+      return "bg-amber-50 text-amber-700";
     case "CONFIRMED":
-      return "bg-blue-50 text-blue-700 border-blue-200/80";
+      return "bg-blue-50 text-blue-700";
     case "CHECKED_IN":
-      return "bg-purple-50 text-purple-700 border-purple-200/80";
+      return "bg-purple-50 text-purple-700";
     case "COMPLETED":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+      return "bg-emerald-50 text-emerald-700";
     case "CANCELLED":
-      return "bg-rose-50 text-rose-700 border-rose-200/80";
+      return "bg-rose-50 text-rose-700";
     case "NO_SHOW":
-      return "bg-slate-100 text-slate-700 border-slate-200";
+      return "bg-slate-100 text-slate-700";
     default:
-      return "bg-slate-50 text-slate-700 border-slate-200";
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
+function formatAdminRoleLabel(role?: string): string {
+  switch (role) {
+    case "SUPER_ADMIN":
+      return "Super Admin";
+    case "ADMIN":
+      return "Administrator";
+    case "MANAGER":
+      return "Manager";
+    default:
+      return role || "Portal";
   }
 }
 
 export function AdminTopBar() {
   const router = useRouter();
   const pathname = usePathname();
+  const { theme, setTheme } = useAdminTheme();
+  const { unreadCount } = useNotifications();
   const [user, setUser] = React.useState<AdminUserMe["user"] | null>(null);
 
   // Mobile Smart Auto-hide State (Hide on scroll down, reveal on scroll up)
@@ -233,6 +256,7 @@ export function AdminTopBar() {
     () => true,
     () => false
   );
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = React.useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
@@ -499,7 +523,7 @@ export function AdminTopBar() {
         isVisible ? "translate-y-0" : "-translate-y-full md:translate-y-0"
       }`}
     >
-      <div className="max-w-7xl mx-auto w-full flex items-center justify-between h-14 md:h-16">
+      <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2 h-14 md:h-16">
         {/* Search Input - Vectra SaaS Style with Smart Omnibox */}
         <div ref={containerRef} className="relative flex-1 md:w-80 lg:w-96 md:flex-initial min-w-0">
           <div className="relative">
@@ -513,6 +537,7 @@ export function AdminTopBar() {
             <input
               ref={inputRef}
               type="search"
+              data-arc-search-input=""
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -523,7 +548,7 @@ export function AdminTopBar() {
               }}
               onKeyDown={handleKeyDown}
               placeholder="Search pages, customers, appointments..."
-              className="w-full h-9 pl-9 pr-8 rounded-lg bg-white border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+              className="w-full h-9 pl-9 pr-8 rounded-lg bg-white border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-slate-900 transition-all outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
               aria-label="Global admin search"
             />
           {query && (
@@ -610,7 +635,7 @@ export function AdminTopBar() {
                           </div>
                         </div>
                       </div>
-                      <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0 ml-2 border border-emerald-200/60">
+                      <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0 ml-2">
                         {c.totalCompletedVisits ?? 0} visits
                       </span>
                     </button>
@@ -649,7 +674,7 @@ export function AdminTopBar() {
                         </div>
                       </div>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ml-2 border ${getStatusBadgeClass(
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ml-2 ${getStatusBadgeClass(
                           apt.status
                         )}`}
                       >
@@ -711,24 +736,34 @@ export function AdminTopBar() {
         )}
       </div>
 
-      {/* Mobile Notification Bell & Profile Button */}
-      <div className="flex md:hidden items-center gap-1 ml-auto shrink-0">
-        <NotificationBell />
+      {/* Mobile Menu Trigger (opens UIArc Drawer with Account, Notifications, Theme & Sign Out) */}
+      <div className="flex md:hidden items-center ml-auto shrink-0">
         <button
           type="button"
-          onClick={() => setIsProfileModalOpen(true)}
-          className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-semibold text-xs border border-blue-100 shrink-0 hover:bg-blue-100 transition-colors active:scale-95 cursor-pointer"
-          title={user?.username || "Admin Profile"}
-          aria-label="Admin Profile"
+          onClick={() => setIsMobileMenuOpen(true)}
+          aria-label="Open admin menu"
           aria-haspopup="dialog"
-          aria-expanded={isProfileModalOpen}
+          aria-expanded={isMobileMenuOpen}
+          className="relative w-9 h-9 rounded-lg bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
         >
-          {user?.username ? user.username.charAt(0).toUpperCase() : <UserIcon className="h-4 w-4" />}
+          <Menu className="h-4.5 w-4.5" aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span
+              aria-label={`${unreadCount} unread notifications`}
+              className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-600"
+            />
+          )}
         </button>
       </div>
 
       {/* Desktop Right Actions & Profile */}
-      <div className="hidden md:flex items-center gap-4 lg:gap-6">
+      <div className="hidden md:flex items-center gap-3 lg:gap-4">
+        <ThemeSwitch
+          theme={theme}
+          variant="eclipse"
+          iconOnly
+          onThemeChange={(next) => setTheme(next)}
+        />
         <NotificationBell />
 
         {/* User Profile Pill */}
@@ -747,6 +782,103 @@ export function AdminTopBar() {
         </div>
       </div>
       </div>
+
+      {/* Mobile Header Menu Drawer (UIArc Drawer) */}
+      <Drawer open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+        <DrawerContent
+          side="right"
+          title={user?.username || "Admin"}
+          description={formatAdminRoleLabel(user?.role)}
+          className="max-w-[320px]"
+        >
+          <div className="flex flex-col flex-1 justify-between">
+            <div className="space-y-1 -mx-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsProfileModalOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-slate-100/80 active:bg-slate-100 transition-colors text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserIcon
+                    className="h-4 w-4 text-slate-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">Account</span>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-slate-400 shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  router.push("/admin/notifications");
+                }}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-800 hover:bg-slate-100/80 active:bg-slate-100 transition-colors text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Bell
+                    className="h-4 w-4 text-slate-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">Notifications</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {unreadCount > 0 && (
+                    <Badge tone="info" size="sm" pill>
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </Badge>
+                  )}
+                  <ChevronRight
+                    className="h-4 w-4 text-slate-400"
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+
+              <div className="my-2 border-t border-slate-100" />
+
+              <div className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg">
+                <div className="flex items-center gap-3 min-w-0">
+                  <SunMoon
+                    className="h-4 w-4 text-slate-500 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm font-medium text-slate-800 truncate">
+                    Appearance
+                  </span>
+                </div>
+                <ThemeSwitch
+                  theme={theme}
+                  variant="eclipse"
+                  iconOnly
+                  onThemeChange={(next) => setTheme(next)}
+                />
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 -mx-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setShowLogoutConfirm(true);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 active:bg-rose-100/80 transition-colors text-left cursor-pointer"
+              >
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       {/* Mobile User Profile Modal Popup (Portaled to document.body for true viewport centering and full-screen backdrop) */}
       {isMounted && typeof document !== "undefined" && createPortal(
@@ -798,12 +930,12 @@ export function AdminTopBar() {
                   </h4>
                   <div className="mt-1.5 flex items-center justify-center gap-1.5">
                     <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                         user?.role === "SUPER_ADMIN"
-                          ? "bg-purple-50 text-purple-700 border-purple-200/80"
+                          ? "bg-purple-50 text-purple-700"
                           : user?.role === "ADMIN"
-                          ? "bg-blue-50 text-blue-700 border-blue-200/80"
-                          : "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                          ? "bg-blue-50 text-blue-700"
+                          : "bg-emerald-50 text-emerald-700"
                       }`}
                     >
                       {user?.role === "SUPER_ADMIN"
@@ -812,7 +944,7 @@ export function AdminTopBar() {
                         ? "Administrator"
                         : user?.role || "Staff"}
                     </span>
-                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full flex items-center gap-1 font-medium">
+                    <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1 font-medium">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       Active
                     </span>

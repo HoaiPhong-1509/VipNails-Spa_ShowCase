@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'VIP Nails & Spa in Metropolis, New York',
     start_url: '/',
     display: 'standalone',
-    background_color: '#FAFAF9',
-    theme_color: '#FAFAF9',
+    background_color: '#FFFDF4',
+    theme_color: '#FFFDF4',
     icons: [
       {
         src: '/icons/icon-192x192.png',

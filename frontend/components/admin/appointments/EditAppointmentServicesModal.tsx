@@ -2,19 +2,21 @@
 
 import * as React from "react";
 import { fetchApi } from "../../../lib/api-client";
+import { Alert } from "../../ui/Alert";
+import { Button } from "../../ui/Button";
+import { Checkbox } from "../../ui/Checkbox";
+import { EmptyState } from "../../ui/EmptyState";
 import {
   X,
-  Check,
   Loader2,
   Scissors,
   Clock,
-  DollarSign,
-  AlertCircle,
 } from "lucide-react";
 
 interface ServiceItem {
   id: string;
   name: string;
+  variantName?: string | null;
   price: string | number;
   durationMinutes: number | null;
   isActive: boolean;
@@ -34,6 +36,8 @@ interface EditAppointmentServicesModalProps {
     serviceNameSnapshot: string;
     priceSnapshot: string;
     durationSnapshot: number;
+    serviceDuration?: number;
+    bufferMinutes?: number;
     guests: unknown[];
   }) => void;
 }
@@ -138,6 +142,8 @@ export function EditAppointmentServicesModal({
         serviceNameSnapshot: string;
         totalPrice: string;
         totalDuration: number;
+        serviceDuration?: number;
+        bufferMinutes?: number;
         guests: unknown[];
       }>(`/api/admin/appointments/${appointmentId}/services`, {
         method: "PATCH",
@@ -148,6 +154,8 @@ export function EditAppointmentServicesModal({
         serviceNameSnapshot: result.serviceNameSnapshot,
         priceSnapshot: result.totalPrice,
         durationSnapshot: result.totalDuration,
+        serviceDuration: result.serviceDuration ?? result.totalDuration,
+        bufferMinutes: result.bufferMinutes ?? 0,
         guests: result.guests,
       });
       onClose();
@@ -169,36 +177,32 @@ export function EditAppointmentServicesModal({
       >
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Scissors className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-sm sm:text-base text-slate-900">
-                Add / Edit Services
-              </h3>
-              <p className="text-xs text-slate-500">
-                {appointmentCustomerName
-                  ? `For client: ${appointmentCustomerName}`
-                  : "Update services and calculate total pricing"}
-              </p>
-            </div>
+          <div>
+            <h3 className="font-bold text-sm sm:text-base text-slate-900">
+              Add / Edit Services
+            </h3>
+            <p className="text-xs text-slate-500">
+              {appointmentCustomerName
+                ? `For client: ${appointmentCustomerName}`
+                : "Update services and calculate total pricing"}
+            </p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            className="w-8 px-0 text-slate-400 hover:text-slate-700"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
 
         {/* Error message */}
         {error && (
-          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs border border-rose-200 shrink-0">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
-            <span>{error}</span>
+          <div className="shrink-0">
+            <Alert type="error" message={error} />
           </div>
         )}
 
@@ -210,9 +214,10 @@ export function EditAppointmentServicesModal({
               <span>Loading services menu...</span>
             </div>
           ) : services.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">
-              No active services found in catalog.
-            </div>
+            <EmptyState
+              icon={<Scissors className="h-5 w-5" />}
+              title="No active services found in catalog."
+            />
           ) : (
             Array.from(categoriesMap.entries()).map(([categoryName, items]) => (
               <div key={categoryName} className="space-y-1.5">
@@ -223,29 +228,39 @@ export function EditAppointmentServicesModal({
                   {items.map((svc) => {
                     const isSelected = selectedIds.includes(svc.id);
                     return (
-                      <button
-                        type="button"
+                      <div
                         key={svc.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => toggleService(svc.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleService(svc.id);
+                          }
+                        }}
                         className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                           isSelected
                             ? "bg-blue-50/70 border-blue-300 text-slate-900 ring-1 ring-blue-500/20"
                             : "bg-white border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:border-slate-300"
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div
-                            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                              isSelected
-                                ? "bg-blue-600 text-white"
-                                : "border border-slate-300 bg-white"
-                            }`}
-                          >
-                            {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                          </div>
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <span className="pointer-events-none shrink-0">
+                            <Checkbox
+                              checked={isSelected}
+                              tabIndex={-1}
+                              aria-hidden="true"
+                            />
+                          </span>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 truncate">
-                              {svc.name}
+                            <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                              <span className="truncate">{svc.name}</span>
+                              {svc.variantName && (
+                                <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">
+                                  {svc.variantName}
+                                </span>
+                              )}
                             </div>
                             {svc.durationMinutes && (
                               <div className="text-[10px] text-slate-400 flex items-center gap-1">
@@ -259,7 +274,7 @@ export function EditAppointmentServicesModal({
                         <div className="font-bold text-xs text-slate-900 shrink-0 pl-2">
                           ${Number(svc.price).toFixed(2)}
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -269,46 +284,57 @@ export function EditAppointmentServicesModal({
         </div>
 
         {/* Summary Footer */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 text-xs">
-            <div className="flex items-center gap-1 text-slate-500">
-              <Scissors className="h-3.5 w-3.5 text-slate-400" />
-              <span>
-                <strong className="text-slate-900 font-semibold">{selectedIds.length}</strong> selected
+        <div className="pt-3 border-t border-slate-100 flex flex-col gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-2.5 border border-slate-200/70 text-xs">
+            <div className="flex items-center gap-3.5 flex-wrap text-slate-500">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Scissors className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>
+                  <strong className="text-slate-900 font-semibold tabular-nums">
+                    {selectedIds.length}
+                  </strong>{" "}
+                  selected
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>
+                  <strong className="text-slate-900 font-semibold tabular-nums">
+                    {calculatedDuration}
+                  </strong>{" "}
+                  mins
+                </span>
               </span>
             </div>
-            <div className="flex items-center gap-1 text-slate-500">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              <span>
-                <strong className="text-slate-900 font-semibold">{calculatedDuration}</strong> mins
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-slate-500">
-              <DollarSign className="h-3.5 w-3.5 text-slate-400" />
-              <span>
-                Total: <strong className="text-blue-600 font-bold">${calculatedTotal.toFixed(2)}</strong>
-              </span>
+
+            <div className="inline-flex items-baseline gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-slate-500 font-medium">Total</span>
+              <strong className="text-sm font-bold text-blue-600 tabular-nums">
+                ${calculatedTotal.toFixed(2)}
+              </strong>
             </div>
           </div>
 
           <div className="flex items-center gap-2 justify-end">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="py-2 px-3.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="accent"
+              size="sm"
+              isLoading={isSubmitting}
               onClick={handleSave}
               disabled={isSubmitting || selectedIds.length === 0}
-              className="py-2 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Save Services</span>
-            </button>
+              Save Services
+            </Button>
           </div>
         </div>
       </div>

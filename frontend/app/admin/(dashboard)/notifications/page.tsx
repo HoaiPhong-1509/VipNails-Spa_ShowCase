@@ -37,13 +37,19 @@ import {
 import { useNotifications } from "../../../../components/admin/notifications/NotificationContext";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
 import { Button } from "../../../../components/ui/Button";
+import { EmptyState } from "../../../../components/ui/EmptyState";
+import { Input } from "../../../../components/ui/Input";
+import { NotificationList, type NotificationCenterItem } from "../../../../components/ui/NotificationCenter";
+import { SegmentedControl } from "../../../../components/ui/SegmentedControl";
 import { Select } from "../../../../components/ui/Select";
 import {
-  NotificationCategoryBadge,
   NotificationSoundToggleButton,
   formatRelativeNotificationTime,
   formatFullNotificationTime,
+  getCategoryVisualMeta,
+  mapNotificationTone,
 } from "../../../../components/admin/notifications/notification-presentation";
 
 type TabKey = "inbox" | "settings";
@@ -86,12 +92,12 @@ function getPreferenceMeta(category: NotificationCategory) {
 
 function getDeviceStatusBadge(status: PushSubscriptionItem["status"]) {
   if (status === "ACTIVE") {
-    return "text-emerald-700 bg-emerald-50 border-emerald-200";
+    return "text-emerald-700 bg-emerald-50";
   }
   if (status === "EXPIRED") {
-    return "text-amber-700 bg-amber-50 border-amber-200";
+    return "text-amber-700 bg-amber-50";
   }
-  return "text-slate-600 bg-slate-100 border-slate-200";
+  return "text-slate-600 bg-slate-100";
 }
 
 function NotificationCenterContent() {
@@ -659,6 +665,29 @@ function NotificationCenterContent() {
     Boolean(currentEndpoint) &&
     subscriptions.some((s) => s.endpoint === currentEndpoint && s.status === "ACTIVE");
 
+  const rawNotificationById = React.useMemo(() => {
+    const map = new Map<string, NotificationItem>();
+    for (const item of notifications) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [notifications]);
+
+  const mappedInboxItems = React.useMemo<NotificationCenterItem[]>(
+    () =>
+      notifications.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.body,
+        time: formatRelativeNotificationTime(item.createdAt),
+        timeTitle: formatFullNotificationTime(item.createdAt),
+        read: item.isRead,
+        tone: mapNotificationTone(item.category),
+        categoryLabel: getCategoryVisualMeta(item.category).label,
+      })),
+    [notifications],
+  );
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -700,48 +729,33 @@ function NotificationCenterContent() {
       </AdminPageHeader>
 
       {/* Segmented Navigation Tabs (2 unified tabs: Inbox & Notification Settings) */}
-      <div className="border-b border-slate-200/80 pb-3">
-        <div
-          className="inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-1 border border-slate-200/70"
-          role="tablist"
-          aria-label="Notification Center Sections"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "inbox"}
-            onClick={() => handleTabChange("inbox")}
-            className={`px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === "inbox"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Inbox className="h-4 w-4 text-blue-600" aria-hidden="true" />
-            <span>Inbox</span>
-            {unreadCount > 0 && (
-              <span className="text-[11px] font-bold text-white bg-blue-600 px-1.5 py-0.5 rounded-full leading-none">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "settings"}
-            onClick={() => handleTabChange("settings")}
-            className={`px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === "settings"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Sliders className="h-4 w-4 text-blue-600" aria-hidden="true" />
-            <span className="sm:hidden">Settings</span>
-            <span className="hidden sm:inline">Notification Settings</span>
-          </button>
-        </div>
+      <div className="border-b border-slate-200/80 pb-3 max-w-full overflow-x-auto">
+        <SegmentedControl
+          label="Notification Center Sections"
+          value={activeTab}
+          onValueChange={(val) => handleTabChange(val as "inbox" | "settings")}
+          options={[
+            {
+              value: "inbox",
+              label: "Inbox",
+              accessory: (
+                <span className="inline-flex items-center gap-1.5">
+                  <Inbox className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <Badge tone="info" size="sm" pill>
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </Badge>
+                  )}
+                </span>
+              ),
+            },
+            {
+              value: "settings",
+              label: "Notification Settings",
+              accessory: <Sliders className="h-4 w-4 text-blue-600" aria-hidden="true" />,
+            },
+          ]}
+        />
       </div>
 
       {/* =================================================================== */}
@@ -759,48 +773,29 @@ function NotificationCenterContent() {
 
           {/* Inbox Filter Toolbar */}
           <div className="bg-white p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl self-start">
-              <button
-                type="button"
-                onClick={() => {
-                  setUnreadOnlyFilter(false);
+            <div className="max-w-full overflow-x-auto self-start">
+              <SegmentedControl
+                label="Filter notifications by read status"
+                value={unreadOnlyFilter ? "unread" : "all"}
+                onValueChange={(val) => {
+                  setUnreadOnlyFilter(val === "unread");
                   setCursorStack([]);
                   setCurrentCursor(undefined);
                 }}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                  !unreadOnlyFilter
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUnreadOnlyFilter(true);
-                  setCursorStack([]);
-                  setCurrentCursor(undefined);
-                }}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                  unreadOnlyFilter
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <span>Unread Only</span>
-                {unreadCount > 0 && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full leading-none font-bold ${
-                      unreadOnlyFilter
-                        ? "bg-white/20 text-white"
-                        : "bg-blue-100 text-blue-700"
-                    }`}
-                  >
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </button>
+                options={[
+                  { value: "all", label: "All" },
+                  {
+                    value: "unread",
+                    label: "Unread Only",
+                    accessory:
+                      unreadCount > 0 ? (
+                        <Badge tone="info" size="sm" pill>
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </Badge>
+                      ) : undefined,
+                  },
+                ]}
+              />
             </div>
 
             <div className="w-full sm:w-60">
@@ -840,89 +835,47 @@ function NotificationCenterContent() {
                 ))}
               </div>
             ) : notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                  <Bell className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <p className="text-sm font-bold text-slate-800">No notifications found</p>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                  {unreadOnlyFilter
+              <EmptyState
+                icon={<Bell className="h-6 w-6" aria-hidden="true" />}
+                title="No notifications found"
+                description={
+                  unreadOnlyFilter
                     ? "You are completely caught up with unread notifications."
-                    : "There are no notifications matching the selected filter."}
-                </p>
-                {(unreadOnlyFilter || categoryFilter !== "ALL") && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="mt-4"
-                    onClick={() => {
-                      setUnreadOnlyFilter(false);
-                      setCategoryFilter("ALL");
-                      setCursorStack([]);
-                      setCurrentCursor(undefined);
-                    }}
-                  >
-                    Reset filters
-                  </Button>
-                )}
-              </div>
+                    : "There are no notifications matching the selected filter."
+                }
+                action={
+                  unreadOnlyFilter || categoryFilter !== "ALL" ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setUnreadOnlyFilter(false);
+                        setCategoryFilter("ALL");
+                        setCursorStack([]);
+                        setCurrentCursor(undefined);
+                      }}
+                    >
+                      Reset filters
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
-              notifications.map((item) => (
-                <div
-                  key={item.id}
-                  className={`px-3.5 py-2.5 sm:px-4 sm:py-3 border-l-[3px] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/80 ${
-                    !item.isRead
-                      ? "border-l-blue-600 bg-blue-50/25"
-                      : "border-l-transparent bg-white"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleNotificationClick(item)}
-                    className="flex-1 min-w-0 text-left cursor-pointer group"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        {!item.isRead && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
-                        )}
-                        <NotificationCategoryBadge category={item.category} compact />
-                        <span
-                          className="text-[11px] text-slate-400"
-                          title={formatFullNotificationTime(item.createdAt)}
-                        >
-                          {formatRelativeNotificationTime(item.createdAt)}
-                        </span>
-                      </div>
-
-                      <h3
-                        className={`text-xs sm:text-[13px] truncate group-hover:text-blue-600 transition-colors ${
-                          !item.isRead ? "font-bold text-slate-900" : "font-semibold text-slate-800"
-                        }`}
-                      >
-                        {item.title}
-                      </h3>
-                      <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 leading-snug line-clamp-1">
-                        {item.body}
-                      </p>
-                    </div>
-                  </button>
-
-                  {!item.isRead && (
-                    <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleMarkOneRead(item)}
-                        className="px-2 py-1 text-[11px] font-semibold text-slate-700 hover:text-blue-600 bg-white border border-slate-200 hover:border-blue-300 rounded-lg transition-colors cursor-pointer"
-                        title="Mark as read"
-                      >
-                        Mark read
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))
+              <NotificationList
+                inline
+                hideEmptyState
+                notifications={mappedInboxItems}
+                ariaLabel={unreadOnlyFilter ? "Unread notifications" : "All notifications"}
+                onSelect={(entry) => {
+                  const raw = rawNotificationById.get(entry.id);
+                  if (raw) handleNotificationClick(raw);
+                }}
+                onMarkRead={(entry) => {
+                  const raw = rawNotificationById.get(entry.id);
+                  if (raw) handleMarkOneRead(raw);
+                }}
+              />
             )}
           </div>
 
@@ -1004,9 +957,9 @@ function NotificationCenterContent() {
                     Notification Channels
                   </h2>
                   {hasUnsavedPrefs && (
-                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full shrink-0">
+                    <Badge tone="warning" size="sm" pill className="shrink-0">
                       Unsaved
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <NotificationSoundToggleButton compact />
@@ -1040,7 +993,7 @@ function NotificationCenterContent() {
                               {meta.label}
                             </h3>
                             {isLockedCategory && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-full">
                                 <Lock className="h-2.5 w-2.5" aria-hidden="true" />
                                 <span>Required</span>
                               </span>
@@ -1075,6 +1028,7 @@ function NotificationCenterContent() {
                               }`}
                             >
                               <span
+                                data-keep-white="true"
                                 className={`absolute top-0.5 left-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-white shadow-2xs transition-transform ${
                                   inAppChecked ? "translate-x-3.5 sm:translate-x-4" : "translate-x-0"
                                 }`}
@@ -1106,6 +1060,7 @@ function NotificationCenterContent() {
                               }`}
                             >
                               <span
+                                data-keep-white="true"
                                 className={`absolute top-0.5 left-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-white shadow-2xs transition-transform ${
                                   pushChecked ? "translate-x-3.5 sm:translate-x-4" : "translate-x-0"
                                 }`}
@@ -1123,7 +1078,7 @@ function NotificationCenterContent() {
               <div className="px-4 py-3 sm:px-5 bg-white border-t border-slate-100 flex justify-end">
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="accent"
                   size="sm"
                   onClick={handleSavePreferences}
                   isLoading={isSavingPrefs}
@@ -1153,12 +1108,12 @@ function NotificationCenterContent() {
                 </h2>
 
                 {isCurrentDeviceRegistered ? (
-                  <span className="shrink-0 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                  <span className="shrink-0 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
                     <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
                     <span>Push Active</span>
                   </span>
                 ) : (
-                  <span className="shrink-0 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                  <span className="shrink-0 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
                     Not Linked
                   </span>
                 )}
@@ -1230,28 +1185,20 @@ function NotificationCenterContent() {
 
               {pushEnvStatus === "ready" && vapidEnabled !== false && (
                 <div className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="device-label-input"
-                      className="block text-[11px] font-semibold text-slate-600 mb-1"
-                    >
-                      Device Label
-                    </label>
-                    <input
-                      id="device-label-input"
-                      type="text"
-                      value={deviceLabelInput}
-                      onChange={(e) => setDeviceLabelInput(e.target.value)}
-                      placeholder="e.g. Admin Laptop, Front Desk iPad"
-                      maxLength={100}
-                      className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                    />
-                  </div>
+                  <Input
+                    id="device-label-input"
+                    label="Device Label"
+                    type="text"
+                    value={deviceLabelInput}
+                    onChange={(e) => setDeviceLabelInput(e.target.value)}
+                    placeholder="e.g. Admin Laptop, Front Desk iPad"
+                    maxLength={100}
+                  />
 
                   <div className="flex justify-end">
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="accent"
                       size="sm"
                       onClick={handleEnablePush}
                       isLoading={isRegisteringDevice}
@@ -1284,9 +1231,9 @@ function NotificationCenterContent() {
                   Registered Devices
                 </h2>
                 {subscriptions.length > 0 && (
-                  <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <Badge tone="neutral" size="sm" pill>
                     {subscriptions.length}
-                  </span>
+                  </Badge>
                 )}
               </div>
 
@@ -1316,13 +1263,13 @@ function NotificationCenterContent() {
                             </h3>
 
                             {isThisDevice && (
-                              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-full">
+                              <Badge tone="info" size="sm" pill>
                                 This device
-                              </span>
+                              </Badge>
                             )}
 
                             <span
-                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${getDeviceStatusBadge(
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${getDeviceStatusBadge(
                                 subItem.status,
                               )}`}
                             >
@@ -1338,11 +1285,13 @@ function NotificationCenterContent() {
                           </p>
                         </div>
 
-                        <button
+                        <Button
                           type="button"
+                          variant="danger"
+                          size="sm"
                           onClick={() => handleRevokeDevice(subItem)}
                           disabled={revokingDeviceId === subItem.id}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200/80 rounded-lg transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                          className="shrink-0 gap-1"
                           title="Revoke device subscription"
                         >
                           {revokingDeviceId === subItem.id ? (
@@ -1351,7 +1300,7 @@ function NotificationCenterContent() {
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
                           <span>Revoke</span>
-                        </button>
+                        </Button>
                       </div>
                     );
                   })

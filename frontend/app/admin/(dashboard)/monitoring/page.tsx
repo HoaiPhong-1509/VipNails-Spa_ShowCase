@@ -18,6 +18,9 @@ import {
   X,
 } from "lucide-react";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { Progress } from "../../../../components/ui/Progress";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import {
   type BackupData,
@@ -256,20 +259,22 @@ export default function MonitoringPage() {
               Updated {lastRefreshedAt.toLocaleTimeString()}
             </span>
           )}
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => { void executeLoad(true); }}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 stroke-[1.8] ${refreshing ? "animate-spin text-blue-600" : ""}`} />
             <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-          </button>
+          </Button>
         </div>
       </AdminPageHeader>
 
       {/* Quick Status Bar */}
-      <div className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-xs font-semibold text-slate-900 block">
             {isAllSystemsUp ? "All Systems Operational" : "System Running with Alerts"}
@@ -280,17 +285,17 @@ export default function MonitoringPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-600 font-medium">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
             <span className="text-slate-400">DB:</span>
             <strong className={`font-semibold ${health?.components?.database === "up" ? "text-emerald-700" : "text-rose-700"}`}>
               {health?.components?.database === "up" ? "Connected" : "Offline"}
             </strong>
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-600 font-medium">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
             <span className="text-slate-400">RAM:</span>
             <strong className="font-semibold text-slate-800">{memUsedPercent}%</strong>
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/70 text-slate-600 font-medium">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium">
             <span className="text-slate-400">Disk Free:</span>
             <strong className="font-semibold text-slate-800">{formatBytes(resources?.disk?.free || 0)}</strong>
           </span>
@@ -321,7 +326,7 @@ export default function MonitoringPage() {
       {/* Primary KPI Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {/* Application Health Card */}
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between gap-3 mb-4">
@@ -335,10 +340,10 @@ export default function MonitoringPage() {
                 </div>
               </div>
               <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold ${
                   health?.status === "up"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-                    : "bg-rose-50 text-rose-700 border-rose-200/80"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-rose-50 text-rose-700"
                 }`}
               >
                 <span
@@ -402,7 +407,7 @@ export default function MonitoringPage() {
         </div>
 
         {/* Server Resources Card */}
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between gap-3 mb-4">
@@ -416,9 +421,9 @@ export default function MonitoringPage() {
                 </div>
               </div>
               {resources?.cpu?.cores && (
-                <span className="text-2xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+                <Badge tone="neutral" size="sm">
                   {resources.cpu.cores} vCPU
-                </span>
+                </Badge>
               )}
             </div>
 
@@ -434,24 +439,12 @@ export default function MonitoringPage() {
               <div className="space-y-3">
                 {/* Visual RAM Gauge */}
                 <div className="bg-slate-50/80 border border-slate-100 rounded-lg p-3">
-                  <div className="flex justify-between items-baseline mb-1.5">
-                    <span className="text-slate-500 text-xs font-medium">
-                      {memSource === "procfs" ? "Host VPS Mem Used" : "Host Mem Used"}
-                    </span>
-                    <span className="text-sm font-bold text-slate-900">
-                      {memUsedPercent}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-2 rounded-full transition-all duration-500 ${
-                        memUsedPercent > 85 ? "bg-rose-500" : memUsedPercent > 70 ? "bg-amber-500" : "bg-blue-600"
-                      }`}
-                      style={{
-                        width: `${Math.min(memUsedPercent, 100)}%`,
-                      }}
-                    />
-                  </div>
+                  <Progress
+                    value={Math.min(memUsedPercent, 100)}
+                    max={100}
+                    label={memSource === "procfs" ? "Host VPS Mem Used" : "Host Mem Used"}
+                    showValue
+                  />
                 </div>
 
                 {/* Structured Key-Value List */}
@@ -499,7 +492,7 @@ export default function MonitoringPage() {
         </div>
 
         {/* Disk & Storage Card */}
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col justify-between">
           <div>
             {/* Card Header */}
             <div className="flex items-center justify-between gap-3 mb-4">
@@ -512,9 +505,9 @@ export default function MonitoringPage() {
                   <span className="text-[11px] text-slate-400 block">Postgres volume & state</span>
                 </div>
               </div>
-              <span className="text-2xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+              <Badge tone="neutral" size="sm">
                 {formatBytes(resources?.disk?.free || 0)} Free
-              </span>
+              </Badge>
             </div>
 
             {resourcesError ? (
@@ -529,22 +522,12 @@ export default function MonitoringPage() {
               <div className="space-y-3">
                 {/* Visual Disk Gauge */}
                 <div className="bg-slate-50/80 border border-slate-100 rounded-lg p-3">
-                  <div className="flex justify-between items-baseline mb-1.5">
-                    <span className="text-slate-500 text-xs font-medium">Disk Used</span>
-                    <span className="text-sm font-bold text-slate-900">
-                      {resources?.disk?.usedPercent || 0}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-2 rounded-full transition-all duration-500 ${
-                        (resources?.disk?.usedPercent || 0) > 85 ? "bg-rose-500" : "bg-purple-600"
-                      }`}
-                      style={{
-                        width: `${Math.min(resources?.disk?.usedPercent || 0, 100)}%`,
-                      }}
-                    />
-                  </div>
+                  <Progress
+                    value={Math.min(resources?.disk?.usedPercent || 0, 100)}
+                    max={100}
+                    label="Disk Used"
+                    showValue
+                  />
                 </div>
 
                 {/* Structured Key-Value List */}
@@ -573,7 +556,7 @@ export default function MonitoringPage() {
       </div>
 
       {/* Automated Backups Status Card */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs">
+      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
@@ -589,39 +572,56 @@ export default function MonitoringPage() {
           {/* Header State Badge */}
           <div>
             {backupError ? (
-              <span className="flex items-center text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md">
-                <AlertTriangle className="h-3.5 w-3.5 mr-1 text-rose-600 stroke-[1.8]" />
+              <Badge
+                tone="danger"
+                size="sm"
+                icon={<AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />}
+              >
                 Remote Backup: Telemetry Unavailable
-              </span>
+              </Badge>
             ) : (
               <>
                 {headerBadge.colorScheme === "amber" && (
-                  <span className="flex items-center text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">
-                    {headerBadge.icon === "Clock" ? (
-                      <Clock className="h-3.5 w-3.5 mr-1 text-amber-600 stroke-[1.8]" />
-                    ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 mr-1 text-amber-600 stroke-[1.8]" />
-                    )}
+                  <Badge
+                    tone="warning"
+                    size="sm"
+                    icon={
+                      headerBadge.icon === "Clock" ? (
+                        <Clock className="h-3.5 w-3.5 stroke-[1.8]" />
+                      ) : (
+                        <AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />
+                      )
+                    }
+                  >
                     {headerBadge.label}
-                  </span>
+                  </Badge>
                 )}
                 {headerBadge.colorScheme === "red" && (
-                  <span className="flex items-center text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md">
-                    <AlertTriangle className="h-3.5 w-3.5 mr-1 text-rose-600 stroke-[1.8]" />
+                  <Badge
+                    tone="danger"
+                    size="sm"
+                    icon={<AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                  >
                     {headerBadge.label}
-                  </span>
+                  </Badge>
                 )}
                 {headerBadge.colorScheme === "emerald" && (
-                  <span className="flex items-center text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md">
-                    <CheckCircle className="h-3.5 w-3.5 mr-1 text-emerald-600 stroke-[1.8]" />
+                  <Badge
+                    tone="success"
+                    size="sm"
+                    icon={<CheckCircle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                  >
                     {headerBadge.label}
-                  </span>
+                  </Badge>
                 )}
                 {headerBadge.colorScheme === "zinc" && (
-                  <span className="flex items-center text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
-                    <Info className="h-3.5 w-3.5 mr-1 text-slate-500 stroke-[1.8]" />
+                  <Badge
+                    tone="neutral"
+                    size="sm"
+                    icon={<Info className="h-3.5 w-3.5 stroke-[1.8]" />}
+                  >
                     {headerBadge.label}
-                  </span>
+                  </Badge>
                 )}
               </>
             )}
@@ -670,21 +670,33 @@ export default function MonitoringPage() {
                 <div className="flex justify-between items-center py-1 border-b border-slate-100">
                   <span className="text-slate-500 text-xs font-medium">Latest Run Execution</span>
                   {latestRunBadge.colorScheme === "emerald" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                      <CheckCircle className="h-3.5 w-3.5 mr-1 text-emerald-600 stroke-[1.8]" /> {latestRunBadge.label}
-                    </span>
-                  ) : latestRunBadge.colorScheme === "amber" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                      <AlertTriangle className="h-3.5 w-3.5 mr-1 text-amber-600 stroke-[1.8]" /> {latestRunBadge.label}
-                    </span>
-                  ) : latestRunBadge.colorScheme === "red" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
-                      <AlertTriangle className="h-3.5 w-3.5 mr-1 text-rose-600 stroke-[1.8]" /> {latestRunBadge.label}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+                    <Badge
+                      tone="success"
+                      size="sm"
+                      icon={<CheckCircle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
                       {latestRunBadge.label}
-                    </span>
+                    </Badge>
+                  ) : latestRunBadge.colorScheme === "amber" ? (
+                    <Badge
+                      tone="warning"
+                      size="sm"
+                      icon={<AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
+                      {latestRunBadge.label}
+                    </Badge>
+                  ) : latestRunBadge.colorScheme === "red" ? (
+                    <Badge
+                      tone="danger"
+                      size="sm"
+                      icon={<AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
+                      {latestRunBadge.label}
+                    </Badge>
+                  ) : (
+                    <Badge tone="neutral" size="sm">
+                      {latestRunBadge.label}
+                    </Badge>
                   )}
                 </div>
 
@@ -723,21 +735,33 @@ export default function MonitoringPage() {
                     <span className="text-[10px] text-slate-400 block">Alerts if last success &gt;30 hours old</span>
                   </div>
                   {freshnessBadge.colorScheme === "emerald" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                      <CheckCircle className="h-3.5 w-3.5 mr-1 text-emerald-600 stroke-[1.8]" /> {freshnessBadge.label}
-                    </span>
-                  ) : freshnessBadge.colorScheme === "amber" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                      <Clock className="h-3.5 w-3.5 mr-1 text-amber-600 stroke-[1.8]" /> {freshnessBadge.label}
-                    </span>
-                  ) : freshnessBadge.colorScheme === "red" ? (
-                    <span className="flex items-center text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
-                      <AlertTriangle className="h-3.5 w-3.5 mr-1 text-rose-600 stroke-[1.8]" /> {freshnessBadge.label}
-                    </span>
-                  ) : (
-                    <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
+                    <Badge
+                      tone="success"
+                      size="sm"
+                      icon={<CheckCircle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
                       {freshnessBadge.label}
-                    </span>
+                    </Badge>
+                  ) : freshnessBadge.colorScheme === "amber" ? (
+                    <Badge
+                      tone="warning"
+                      size="sm"
+                      icon={<Clock className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
+                      {freshnessBadge.label}
+                    </Badge>
+                  ) : freshnessBadge.colorScheme === "red" ? (
+                    <Badge
+                      tone="danger"
+                      size="sm"
+                      icon={<AlertTriangle className="h-3.5 w-3.5 stroke-[1.8]" />}
+                    >
+                      {freshnessBadge.label}
+                    </Badge>
+                  ) : (
+                    <Badge tone="neutral" size="sm">
+                      {freshnessBadge.label}
+                    </Badge>
                   )}
                 </div>
 

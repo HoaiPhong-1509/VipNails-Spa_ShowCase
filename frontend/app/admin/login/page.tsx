@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { fetchApi } from "../../../lib/api-client";
 import { Alert } from "../../../components/ui/Alert";
+import { Button } from "../../../components/ui/Button";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import {
   getSafeLoginErrorMessage,
@@ -156,22 +157,20 @@ function LoginForm() {
         )}
 
         <div className="mt-10 sm:mt-12 w-full max-w-md mx-auto">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="lg"
+            isLoading={isGoogleLoading}
             onClick={handleGoogleSignIn}
-            disabled={isGoogleLoading}
             aria-label="Sign in with Google"
-            className="w-full inline-flex items-center justify-center font-medium px-6 py-3.5 rounded-lg text-base sm:text-lg border border-black/20 bg-white text-black hover:bg-neutral-50 hover:border-black/50 active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-black/20 disabled:opacity-50 disabled:pointer-events-none shadow-xs cursor-pointer"
+            className="w-full min-h-13 text-base sm:text-lg border-black/20 text-black hover:border-black/50"
           >
-            {isGoogleLoading ? (
-              <span className="mr-3 inline-block h-5 w-5 animate-spin rounded-full border-2 border-black border-t-transparent" />
-            ) : (
-              <GoogleLogo className="w-5 h-5 sm:w-6 sm:h-6 mr-3 shrink-0" />
-            )}
+            {!isGoogleLoading && <GoogleLogo className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />}
             <span>
               {isGoogleLoading ? "Connecting to Google..." : "Sign in with Google"}
             </span>
-          </button>
+          </Button>
         </div>
 
         <div className="mt-10 pt-8 border-t border-black/10 w-full max-w-md mx-auto text-center">

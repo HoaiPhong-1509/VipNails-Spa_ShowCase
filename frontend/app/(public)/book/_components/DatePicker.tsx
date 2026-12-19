@@ -2,6 +2,7 @@ import React from 'react';
 import { format, addDays, isSameDay, differenceInCalendarDays, parseISO } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { MaterialDatePicker } from '../../../../components/ui/MiniCalendar';
+import { Button } from '../../../../components/ui/Button';
 
 type DatePickerProps = {
   startDate: Date;
@@ -42,26 +43,30 @@ export function DatePicker({ startDate, selectedDateStr, onSelectDate, maxAdvanc
   return (
     <div className="w-full max-w-full min-w-0">
       <div className="flex flex-wrap justify-between items-center gap-2 mb-3.5">
-        <label className="text-sm font-medium text-[#261C19]">Choose a date</label>
+        <span className="text-sm font-semibold text-foreground">Choose a date</span>
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <button
+          <Button
             type="button"
-            onClick={() => setWeekOffset(prev => Math.max(0, prev - 1))}
+            variant="secondary"
+            size="sm"
+            onClick={() => setWeekOffset((prev) => Math.max(0, prev - 1))}
             disabled={!canGoPrev}
             aria-label="Previous 7 days"
-            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 px-0"
           >
             <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            onClick={() => setWeekOffset(prev => prev + 1)}
+            variant="secondary"
+            size="sm"
+            onClick={() => setWeekOffset((prev) => prev + 1)}
             disabled={!canGoNext}
             aria-label="Next 7 days"
-            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 px-0"
           >
             <ChevronRight className="w-4 h-4" />
-          </button>
+          </Button>
           <MaterialDatePicker
             value={selectedDateStr}
             onChange={onSelectDate}
@@ -74,7 +79,7 @@ export function DatePicker({ startDate, selectedDateStr, onSelectDate, maxAdvanc
       </div>
 
       {/* Fixed 7 days grid */}
-      <div className="w-full grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div className="w-full grid grid-cols-7 gap-1 sm:gap-2">
         {dates.map((date) => {
           const dateStr = format(date, 'yyyy-MM-dd');
           const isSelected = selectedDateStr === dateStr;
@@ -86,32 +91,35 @@ export function DatePicker({ startDate, selectedDateStr, onSelectDate, maxAdvanc
               key={dateStr}
               type="button"
               disabled={isBeyondMax}
+              aria-pressed={isSelected}
               onClick={() => onSelectDate(dateStr)}
-              className={`flex flex-col items-center justify-center py-2.5 sm:py-3 px-0.5 sm:px-1 rounded-md border transition-colors cursor-pointer ${
+              className={`flex flex-col items-center justify-center py-2.5 sm:py-3 px-0.5 sm:px-1 rounded-lg border transition-colors cursor-pointer ${
                 isBeyondMax ? 'opacity-30 pointer-events-none' : ''
               } ${
                 isSelected
-                  ? 'bg-[#261C19] border-[#261C19] text-white'
-                  : 'bg-white border-[#E6DDD2] hover:border-[#382A25] text-[#261C19]'
+                  ? 'bg-primary border-primary text-background'
+                  : isToday
+                  ? 'bg-surface-tint/60 border-book text-foreground hover:border-primary'
+                  : 'bg-surface border-default hover:border-primary text-foreground'
               }`}
             >
               <span
-                className={`text-[9px] sm:text-[11px] font-medium uppercase tracking-tight truncate max-w-full ${
-                  isSelected ? 'text-white/75' : 'text-[#786C65]'
+                className={`text-[9px] sm:text-[11px] font-semibold uppercase tracking-tight truncate max-w-full ${
+                  isSelected ? 'text-book' : isToday ? 'text-accent' : 'text-subtle'
                 }`}
               >
                 {isToday ? 'Today' : format(date, 'EEE')}
               </span>
               <span
                 className={`text-sm sm:text-lg font-bold mt-0.5 leading-tight tabular-nums ${
-                  isSelected ? 'text-white' : 'text-[#261C19]'
+                  isSelected ? 'text-background' : 'text-foreground'
                 }`}
               >
                 {format(date, 'd')}
               </span>
               <span
                 className={`text-[9px] sm:text-[10px] mt-0.5 uppercase ${
-                  isSelected ? 'text-white/75' : 'text-[#786C65]'
+                  isSelected ? 'text-background/80' : 'text-subtle'
                 }`}
               >
                 {format(date, 'MMM')}

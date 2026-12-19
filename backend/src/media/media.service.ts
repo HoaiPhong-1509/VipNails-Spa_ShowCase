@@ -8,7 +8,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { MediaUsage } from '@prisma/client';
+import { MediaUsage, Prisma } from '@prisma/client';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
@@ -103,37 +103,27 @@ export class MediaService {
       throw new BadRequestException('Could not extract image dimensions.');
     }
 
-    // Hero specific validation
-    if (usage === MediaUsage.HERO) {
-      const { width, height } = originalMetadata;
-      if (width < 1920 || height < 1080) {
-        throw new BadRequestException(
-          'Hero image must be at least 1920 × 1080 px. Recommended size is 2560 × 1440 px.',
-        );
-      }
-
-      const ratio = width / height;
-      const targetRatio = 16 / 9;
-      // Allow very slight rounding tolerance (0.01)
-      if (Math.abs(ratio - targetRatio) > 0.01) {
-        throw new BadRequestException(
-          `Invalid aspect ratio. Hero requires 16:9. (Uploaded: ${width} × ${height} px)`,
-        );
-      }
-    }
-
     let metadata: sharp.Metadata;
     let optimizedBuffer: Buffer;
     try {
       let sharpInstance = sharp(file.buffer);
 
       if (usage === MediaUsage.HERO) {
-        // Safe downscale for 16:9 hero image
+        // Automatically resize & smart-crop any valid image into the 16:5 Hero banner aspect ratio
+        // Cap width at 2560px (2560x800 optimal) and avoid upscaling smaller uploads to preserve sharpness.
+        const HERO_MAX_WIDTH = 2560;
+        const HERO_ASPECT_RATIO = 16 / 5;
+        const targetWidth = Math.min(HERO_MAX_WIDTH, originalMetadata.width);
+        const targetHeight = Math.max(
+          1,
+          Math.round(targetWidth / HERO_ASPECT_RATIO),
+        );
+
         sharpInstance = sharpInstance.resize({
-          width: 2560,
-          height: 1440,
-          fit: 'inside',
-          withoutEnlargement: true,
+          width: targetWidth,
+          height: targetHeight,
+          fit: 'cover',
+          position: 'attention',
         });
       } else {
         // Standard gallery/about processing
@@ -189,6 +179,18 @@ export class MediaService {
                 'Gallery has reached the maximum limit of 200 images. Please delete some images before adding new ones.',
               );
             }
+          } else if (usage === MediaUsage.HERO) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('HERO_UPLOAD'))`;
+            await tx.mediaAsset.updateMany({
+              where: { usage: MediaUsage.HERO, isActive: true },
+              data: { isActive: false },
+            });
+          } else if (usage === MediaUsage.ABOUT) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('ABOUT_UPLOAD'))`;
+            await tx.mediaAsset.updateMany({
+              where: { usage: MediaUsage.ABOUT, isActive: true },
+              data: { isActive: false },
+            });
           }
 
           return await tx.mediaAsset.create({
@@ -201,7 +203,7 @@ export class MediaService {
               height: metadata.height,
               altText: altText || null,
               usage,
-              isActive: usage === MediaUsage.GALLERY ? true : false,
+              isActive: true,
             },
           });
         },
@@ -235,25 +237,77 @@ export class MediaService {
   }
 
   async updateMedia(id: string, updateDto: UpdateMediaDto) {
-    if (updateDto.isFeatured === true) {
-      const featuredCount = await this.prisma.mediaAsset.count({
-        where: { usage: MediaUsage.GALLERY, isFeatured: true, id: { not: id } },
-      });
-      if (featuredCount >= 3) {
-        throw new BadRequestException(
-          'Maximum of 3 featured gallery images allowed. Please un-feature an existing image first.',
-        );
-      }
-    }
+    return this.prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.mediaAsset.findUnique({ where: { id } });
+        if (!existing) {
+          throw new NotFoundException('Media not found');
+        }
 
-    try {
-      return await this.prisma.mediaAsset.update({
-        where: { id },
-        data: updateDto,
-      });
-    } catch {
-      throw new NotFoundException('Media not found');
-    }
+        const data: Prisma.MediaAssetUpdateInput = { ...updateDto };
+
+        // Unhiding any hidden asset moves it into Gallery (non-gallery assets do not share active Hero/About slots)
+        if (updateDto.isActive === true && !existing.isActive) {
+          if (existing.usage !== MediaUsage.GALLERY) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('GALLERY_UPLOAD'))`;
+            const count = await tx.mediaAsset.count({
+              where: { usage: MediaUsage.GALLERY },
+            });
+            if (count >= 200) {
+              throw new ConflictException(
+                'Gallery has reached the maximum limit of 200 images. Please delete some images before adding new ones.',
+              );
+            }
+          }
+          data.usage = MediaUsage.GALLERY;
+          data.isActive = true;
+          if (updateDto.isFeatured !== true) {
+            data.isFeatured = false;
+          }
+        }
+
+        // Hiding an asset clears its Homepage featured flag so hidden cards never retain a Homepage chip
+        if (updateDto.isActive === false) {
+          data.isFeatured = false;
+        }
+
+        // Featuring a Homepage image replaces (hides and un-features) the oldest slot if 3 are already active
+        if (updateDto.isFeatured === true) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('HOMEPAGE_FEATURED'))`;
+          const currentFeatured = await tx.mediaAsset.findMany({
+            where: {
+              usage: MediaUsage.GALLERY,
+              isActive: true,
+              isFeatured: true,
+              id: { not: id },
+            },
+            orderBy: [{ updatedAt: 'asc' }, { createdAt: 'asc' }],
+            select: { id: true },
+          });
+
+          if (currentFeatured.length >= 3) {
+            const overflowIds = currentFeatured
+              .slice(0, currentFeatured.length - 2)
+              .map((item) => item.id);
+            await tx.mediaAsset.updateMany({
+              where: { id: { in: overflowIds } },
+              data: { isFeatured: false, isActive: false },
+            });
+          }
+
+          data.isFeatured = true;
+          if (updateDto.isActive !== false) {
+            data.isActive = true;
+          }
+        }
+
+        return tx.mediaAsset.update({
+          where: { id },
+          data,
+        });
+      },
+      { maxWait: 10000, timeout: 10000 },
+    );
   }
 
   async setHero(id: string) {
@@ -349,6 +403,7 @@ export class MediaService {
   async getPublicHero() {
     return this.prisma.mediaAsset.findFirst({
       where: { usage: MediaUsage.HERO, isActive: true },
+      orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         filename: true,
@@ -362,6 +417,7 @@ export class MediaService {
   async getPublicAbout() {
     return this.prisma.mediaAsset.findFirst({
       where: { usage: MediaUsage.ABOUT, isActive: true },
+      orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         filename: true,

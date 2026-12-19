@@ -76,13 +76,19 @@ export interface NotificationAppointmentDetail {
   checkedInAt: Date | null;
   notes: string | null;
   totalDuration: number;
+  serviceDuration: number;
+  bufferMinutes: number;
   totalPrice: string;
   guests: Array<{
     guestIndex: number;
     totalDuration: number;
+    serviceDuration: number;
+    bufferMinutes: number;
     totalPrice: string;
     services: Array<{
       serviceName: string;
+      variantName: string | null;
+      categoryName: string | null;
       price: string;
       duration: number;
     }>;
@@ -567,6 +573,13 @@ export class AdminNotificationsService {
                     serviceNameSnapshot: true,
                     priceSnapshot: true,
                     durationSnapshot: true,
+                    service: {
+                      select: {
+                        name: true,
+                        variantName: true,
+                        category: { select: { name: true } },
+                      },
+                    },
                   },
                 },
               },
@@ -575,10 +588,54 @@ export class AdminNotificationsService {
         });
 
         if (appt) {
-          const totalDuration = appt.guests.reduce(
-            (sum, g) => sum + (g.totalDuration || 0),
+          const mappedGuests = appt.guests.map((g) => {
+            const hasServices =
+              Array.isArray(g.services) && g.services.length > 0;
+            const guestServiceDuration = hasServices
+              ? g.services.reduce(
+                  (sum, s) => sum + (s.durationSnapshot || 0),
+                  0,
+                )
+              : g.totalDuration || 0;
+            const guestBufferMinutes = hasServices
+              ? Math.max(0, (g.totalDuration || 0) - guestServiceDuration)
+              : 0;
+            return {
+              guestIndex: g.guestIndex,
+              totalDuration: g.totalDuration,
+              serviceDuration: guestServiceDuration,
+              bufferMinutes: guestBufferMinutes,
+              totalPrice: Number(g.totalPrice || 0).toFixed(2),
+              services: g.services.map((s) => {
+                const rel = (
+                  s as typeof s & {
+                    service?: {
+                      name?: string;
+                      variantName?: string | null;
+                      category?: { name: string } | null;
+                    } | null;
+                  }
+                ).service;
+                return {
+                  serviceName: rel?.name ?? s.serviceNameSnapshot,
+                  variantName: rel?.variantName ?? null,
+                  categoryName: rel?.category?.name ?? null,
+                  price: Number(s.priceSnapshot || 0).toFixed(2),
+                  duration: s.durationSnapshot,
+                };
+              }),
+            };
+          });
+
+          const totalDuration = mappedGuests.reduce(
+            (max, g) => Math.max(max, g.totalDuration || 0),
             0,
           );
+          const serviceDuration = mappedGuests.reduce(
+            (max, g) => Math.max(max, g.serviceDuration || 0),
+            0,
+          );
+          const bufferMinutes = Math.max(0, totalDuration - serviceDuration);
           const totalPriceNum = appt.guests.reduce(
             (sum, g) => sum + Number(g.totalPrice || 0),
             0,
@@ -596,17 +653,10 @@ export class AdminNotificationsService {
             checkedInAt: appt.checkedInAt,
             notes: appt.notes ?? null,
             totalDuration,
+            serviceDuration,
+            bufferMinutes,
             totalPrice: totalPriceNum.toFixed(2),
-            guests: appt.guests.map((g) => ({
-              guestIndex: g.guestIndex,
-              totalDuration: g.totalDuration,
-              totalPrice: Number(g.totalPrice || 0).toFixed(2),
-              services: g.services.map((s) => ({
-                serviceName: s.serviceNameSnapshot,
-                price: Number(s.priceSnapshot || 0).toFixed(2),
-                duration: s.durationSnapshot,
-              })),
-            })),
+            guests: mappedGuests,
           };
         } else {
           baseResult.appointment = null;

@@ -3,13 +3,17 @@
 import * as React from "react";
 import { fetchApi } from "../../../../lib/api-client";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
 import { ConfirmModal } from "../../../../components/ui/ConfirmModal";
+import { EmptyState } from "../../../../components/ui/EmptyState";
 import { Input } from "../../../../components/ui/Input";
+import { SearchField } from "../../../../components/ui/SearchField";
 import { Select } from "../../../../components/ui/Select";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { TableColumnFilter } from "../../../../components/admin/TableColumnFilter";
 import { AdminMobileFAB, type MobileFabAction, type MobileFabFilterGroup } from "../../../../components/admin/AdminMobileFAB";
-import { Plus, Shield, RefreshCw, X, UserPlus, Search, ChevronLeft, ChevronRight, Trash2, Lock, Eye } from "lucide-react";
+import { Plus, Shield, RefreshCw, X, UserPlus, ChevronLeft, ChevronRight, Trash2, Lock, Eye } from "lucide-react";
 
 export const PROTECTED_ROOT_EMAILS = [
   "admin@example.com",
@@ -25,13 +29,13 @@ export function isRootSuperAdmin(email?: string, isProtected?: boolean): boolean
 export function getRoleBadgeClass(role: string): string {
   switch (role) {
     case "SUPER_ADMIN":
-      return "bg-purple-50 text-purple-700 border border-purple-200";
+      return "bg-purple-50 text-purple-700";
     case "ADMIN":
-      return "bg-blue-50 text-blue-700 border border-blue-200";
+      return "bg-blue-50 text-blue-700";
     case "MANAGER":
-      return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+      return "bg-emerald-50 text-emerald-700";
     default:
-      return "bg-slate-100 text-slate-700 border border-slate-200";
+      return "bg-slate-100 text-slate-700";
   }
 }
 
@@ -370,15 +374,18 @@ export default function AdminUsersPage() {
         badge="Access Control"
         title="Admin Users"
       >
-        <button
+        <Button
+          type="button"
+          variant="accent"
+          size="sm"
           onClick={() => {
             setCreateError("");
             setShowCreate(true);
           }}
-          className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          className="hidden md:inline-flex gap-1.5"
         >
           <Plus className="w-4 h-4 stroke-[2]" /> Add Admin
-        </button>
+        </Button>
       </AdminPageHeader>
 
       {error && <Alert type="error" message={error} />}
@@ -452,21 +459,24 @@ export default function AdminUsersPage() {
 
               {/* Sticky Actions Footer */}
               <div className="p-4 bg-slate-50 rounded-b-2xl border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   disabled={createLoading}
                   onClick={() => setShowCreate(false)}
-                  className="px-3.5 py-1.5 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  variant="accent"
+                  size="sm"
+                  isLoading={createLoading}
                   disabled={createLoading}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
                 >
                   {createLoading ? "Creating..." : "Create Admin"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
@@ -505,9 +515,13 @@ export default function AdminUsersPage() {
               <div>
                 <label className="text-2xs font-semibold text-slate-500 block mb-1">Current Role</label>
                 <div className="inline-flex">
-                  <span className={`inline-flex rounded px-2 py-0.5 text-2xs font-semibold ${getRoleBadgeClass(roleModal.user.role)}`}>
+                  <Badge
+                    size="sm"
+                    tone={roleModal.user.role === "MANAGER" ? "success" : "info"}
+                    color={roleModal.user.role === "SUPER_ADMIN" ? "violet" : undefined}
+                  >
                     {roleModal.user.role}
-                  </span>
+                  </Badge>
                 </div>
               </div>
               <div>
@@ -528,20 +542,22 @@ export default function AdminUsersPage() {
               </div>
             </div>
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setRoleModal((prev) => ({ ...prev, isOpen: false }))}
-                className="px-3.5 py-1.5 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="accent"
+                size="sm"
                 onClick={handleConfirmRoleChange}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               >
                 Change Role
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -549,15 +565,12 @@ export default function AdminUsersPage() {
 
       {/* Empty State */}
       {!loading && users.length === 0 && (
-        <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 shadow-2xs">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-            <Shield className="h-6 w-6 stroke-[1.8]" />
-          </div>
-          <h3 className="text-sm font-semibold text-slate-900">No admin accounts found</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Click &quot;Add Admin&quot; above to invite or create your first administrator.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Shield className="h-6 w-6 stroke-[1.8]" />}
+          title="No admin accounts found"
+          description='Click "Add Admin" above to invite or create your first administrator.'
+          className="bg-white rounded-xl border border-slate-200/80"
+        />
       )}
 
       {/* Search and Filters Toolbar (Single row, no enclosing card) */}
@@ -565,32 +578,16 @@ export default function AdminUsersPage() {
         <div className="space-y-2">
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none stroke-[1.8]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search admin by email..."
-                className="w-full pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors font-medium"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setPage(1);
-                  }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
-                  aria-label="Clear search"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+            <SearchField
+              label="Search admin users"
+              value={searchQuery}
+              onValueChange={(val) => {
+                setSearchQuery(val);
+                setPage(1);
+              }}
+              placeholder="Search admin by email..."
+              wrapperClassName="flex-1 max-w-md"
+            />
 
             <div className="text-xs font-semibold text-slate-500 hidden sm:block">
               {filteredUsers.length} {filteredUsers.length === 1 ? "account" : "accounts"}
@@ -602,7 +599,7 @@ export default function AdminUsersPage() {
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
               <span className="text-slate-400 font-medium">Active filters:</span>
               {searchQuery && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                   Search: &ldquo;{searchQuery}&rdquo;
                   <button
                     type="button"
@@ -617,7 +614,7 @@ export default function AdminUsersPage() {
                 </span>
               )}
               {roleFilter !== "ALL" && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                   Role: {ADMIN_ROLE_OPTIONS.find((o) => o.value === roleFilter)?.label}
                   <button
                     type="button"
@@ -632,7 +629,7 @@ export default function AdminUsersPage() {
                 </span>
               )}
               {statusFilter !== "ALL" && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                   Status: {ADMIN_STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}
                   <button
                     type="button"
@@ -665,32 +662,32 @@ export default function AdminUsersPage() {
 
       {/* Filtered Empty State */}
       {!loading && users.length > 0 && filteredUsers.length === 0 && (
-        <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 shadow-2xs">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-            <Shield className="h-6 w-6 stroke-[1.8]" />
-          </div>
-          <h3 className="text-sm font-semibold text-slate-900">No matching administrators</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            No accounts matched your search or filters. Try adjusting your search term.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              setRoleFilter("ALL");
-              setStatusFilter("ALL");
-              setPage(1);
-            }}
-            className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-          >
-            Clear Filters
-          </button>
-        </div>
+        <EmptyState
+          icon={<Shield className="h-6 w-6 stroke-[1.8]" />}
+          title="No matching administrators"
+          description="No accounts matched your search or filters. Try adjusting your search term."
+          action={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setRoleFilter("ALL");
+                setStatusFilter("ALL");
+                setPage(1);
+              }}
+            >
+              Clear Filters
+            </Button>
+          }
+          className="bg-white rounded-xl border border-slate-200/80"
+        />
       )}
 
       {/* DESKTOP TABLE VIEW */}
       {!loading && paginatedUsers.length > 0 && (
-        <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs min-w-[980px]">
               <thead>
@@ -735,12 +732,12 @@ export default function AdminUsersPage() {
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
                           <span className="text-[12px]">{user.email}</span>
                           {isRoot && (
-                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0">
+                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0">
                               <Lock className="w-2.5 h-2.5" /> Root Owner
                             </span>
                           )}
                           {isSelf && (
-                            <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200 shrink-0">
+                            <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded shrink-0">
                               (You)
                             </span>
                           )}
@@ -752,7 +749,7 @@ export default function AdminUsersPage() {
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-medium shrink-0 border ${user.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                        <span className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-medium shrink-0 ${user.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                           {user.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
@@ -850,12 +847,12 @@ export default function AdminUsersPage() {
                       {user.email}
                     </span>
                     {isRoot && (
-                      <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0">
+                      <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-800 px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0">
                         <Lock className="w-2.5 h-2.5" /> Root
                       </span>
                     )}
                     {isSelf && (
-                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1 py-0.2 rounded border border-blue-200 shrink-0">
+                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1 py-0.2 rounded shrink-0">
                         (You)
                       </span>
                     )}
@@ -864,8 +861,8 @@ export default function AdminUsersPage() {
                     <span className={`inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${getRoleBadgeClass(user.role)}`}>
                       {user.role}
                     </span>
-                    <span className={`inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold shrink-0 border ${
-                      user.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-slate-100 text-slate-600 border-slate-200'
+                    <span className={`inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold shrink-0 ${
+                      user.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {user.isActive ? 'Active' : 'Inactive'}
                     </span>
@@ -921,12 +918,12 @@ export default function AdminUsersPage() {
                   </h3>
                   <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                     {isRootSuperAdmin(selectedUserDetail.email, selectedUserDetail.isProtected) && (
-                      <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.2 rounded text-[10px] font-semibold">
+                      <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-800 px-1.5 py-0.2 rounded text-[10px] font-semibold">
                         Root Owner
                       </span>
                     )}
                     {selectedUserDetail.email.toLowerCase().trim() === currentUserEmail && (
-                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1 py-0.2 rounded border border-blue-200">
+                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1 py-0.2 rounded">
                         (You)
                       </span>
                     )}
@@ -953,8 +950,8 @@ export default function AdminUsersPage() {
               </div>
               <div className="flex items-center justify-between py-1 border-b border-slate-100/70">
                 <span className="text-slate-500">Account Status:</span>
-                <span className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
-                  selectedUserDetail.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80' : 'bg-slate-100 text-slate-600 border-slate-200'
+                <span className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                  selectedUserDetail.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
                 }`}>
                   {selectedUserDetail.isActive ? 'Active' : 'Inactive'}
                 </span>
@@ -1051,7 +1048,7 @@ export default function AdminUsersPage() {
 
       {/* Pagination Footer */}
       {!loading && filteredUsers.length > 0 && (
-        <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-white rounded-xl p-4 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="text-xs text-slate-500">
               Showing <span className="font-semibold text-slate-900">{(currentPage - 1) * limit + 1}</span> to{" "}

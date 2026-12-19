@@ -12,20 +12,26 @@ interface CategoryVisualMeta {
 const CATEGORY_META_MAP: Record<string, CategoryVisualMeta> = {
   SECURITY: {
     label: "Security",
-    badgeClassName: "text-rose-700 bg-rose-50 border-rose-200/80",
+    badgeClassName: "text-rose-700 bg-rose-50",
   },
   SYSTEM: {
     label: "System",
-    badgeClassName: "text-purple-700 bg-purple-50 border-purple-200/80",
+    badgeClassName: "text-purple-700 bg-purple-50",
   },
   APPOINTMENT: {
     label: "Appointment",
-    badgeClassName: "text-blue-700 bg-blue-50 border-blue-200/80",
+    badgeClassName: "text-blue-700 bg-blue-50",
   },
 };
 
 export function getCategoryVisualMeta(category: string): CategoryVisualMeta {
   return CATEGORY_META_MAP[category] ?? CATEGORY_META_MAP.APPOINTMENT;
+}
+
+export function mapNotificationTone(category: string): "info" | "warning" | "danger" {
+  if (category === "SECURITY") return "danger";
+  if (category === "SYSTEM") return "warning";
+  return "info";
 }
 
 export function NotificationCategoryBadge({
@@ -39,7 +45,7 @@ export function NotificationCategoryBadge({
   const sizing = compact ? "text-[10px] px-1.5 py-0.5 rounded-md" : "text-[11px] px-2 py-0.5 rounded-full";
 
   return (
-    <span className={`inline-flex items-center font-semibold border ${sizing} ${meta.badgeClassName}`}>
+    <span className={`inline-flex items-center font-semibold ${sizing} ${meta.badgeClassName}`}>
       {meta.label}
     </span>
   );

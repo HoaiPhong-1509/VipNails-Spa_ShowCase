@@ -1,34 +1,87 @@
+/*
+ * Explicit cascade order. The Arc foundation sits underneath every Tailwind
+ * layer so its values can never override application styles. `app-focus` sits
+ * above `utilities` so the keyboard focus ring cannot be removed by a
+ * `focus:outline-none` utility class. See `arc-tokens.css` for the isolation
+ * contract.
+ */
+@layer arc-foundation, theme, base, components, utilities, app-focus;
+
 @import "tailwindcss";
+@import "./arc-tokens.css";
+@import "../components/arc/foundation.css";
 
 @theme {
-  --color-background: #FCFAF6;
-  --color-surface: #FFFFFF;
-  --color-surface-pink: #F3EDE2;
-  --color-primary: #382A25;
-  --color-primary-hover: #4A3832;
-  --color-secondary: #8C7A70;
-  --color-accent: #B45309;
-  --color-accent-hover: #92400E;
-  --color-on-accent: #000000;
-  --color-foreground: #261C19;
-  --color-muted: #7C6E66;
-  --color-default: #E6DDD2;
-  --color-border-pink: #E6DDD2;
-  --color-success: #15803D;
-  --color-error: #B91C1C;
-  --color-focus: #FACC15;
-  
-  /* Material 3 Tonal Containers */
-  --color-m3-surface: #FFFFFF;
-  --color-m3-surface-container-low: #FAF6F0;
-  --color-m3-surface-container: #F2EAE0;
-  --color-m3-surface-container-high: #E7DCD0;
-  --color-m3-surface-container-highest: #D8CAB9;
-  --color-m3-primary-container: #FEF3C7;
-  --color-m3-on-primary-container: #78350F;
+  /*
+   * Direction B — Unified Yellow / Black.
+   *
+   * Hex values live only in `arc-tokens.css`. This block maps them onto the
+   * semantic names the application already uses, so public, admin and
+   * check-in all read from one palette.
+   *
+   * Contrast contract (verified in test/design-tokens.test.mjs):
+   *   ink #111111 on yellow #FEC40B ....... 11.8:1  (use text-on-book)
+   *   white on yellow #FEC40B .............  1.6:1  (NEVER — banned)
+   *   ink on white / ink on gray-50 ....... 18.9:1 / 17.0:1
+   *   muted #4B5563 on white / gray-50 ....  7.6:1 /  6.9:1
+   *   subtle #6B7280 on white .............  4.8:1  (white surfaces only)
+   */
+  --color-background: var(--arc-white);
+  --color-surface: var(--arc-white);
+  --color-surface-subtle: var(--arc-gray-50);
+  --color-surface-tint: var(--arc-yellow-tint);
+  --color-surface-pink: var(--arc-yellow-tint);
 
+  /*
+   * `primary` stays the ink role: it is used ~150 times as text
+   * (`text-primary`) and as a dark surface carrying `text-background`.
+   * Pointing it at the brand yellow would drop those to 1.6:1. The brand
+   * yellow is exposed as `brand` / `book` instead.
+   */
+  --color-primary: var(--arc-black);
+  --color-primary-hover: var(--arc-black-hover);
+  --color-secondary: var(--arc-gray-500);
+
+  /* Brand yellow — general purpose fill, black foreground only. */
+  --color-brand: var(--arc-yellow);
+  --color-brand-hover: var(--arc-yellow-hover);
+  --color-on-brand: var(--arc-black);
+
+  /* Book CTA — the one high-emphasis action colour. */
+  --color-book: var(--arc-yellow);
+  --color-book-hover: var(--arc-yellow-hover);
+  --color-on-book: var(--arc-black);
+
+  /* Accent — link / highlight ink that still passes AA on white. */
+  --color-accent: var(--arc-amber-700);
+  --color-accent-hover: var(--arc-amber-800);
+  --color-on-accent: var(--arc-white);
+
+  --color-foreground: var(--arc-black);
+  --color-muted: var(--arc-gray-600);
+  --color-subtle: var(--arc-gray-500);
+
+  --color-default: var(--arc-gray-200);
+  --color-border-strong: var(--arc-gray-500);
+  --color-border-pink: var(--arc-gray-200);
+
+  --color-success: var(--arc-green-700);
+  --color-warning: var(--arc-amber-700);
+  --color-error: var(--arc-red-600);
+  --color-focus: var(--arc-focus-ring-color);
+
+  /* Material 3 tonal containers — legacy aliases with no current consumers. */
+  --color-m3-surface: var(--arc-white);
+  --color-m3-surface-container-low: var(--arc-gray-50);
+  --color-m3-surface-container: var(--arc-gray-50);
+  --color-m3-surface-container-high: var(--arc-gray-200);
+  --color-m3-surface-container-highest: var(--arc-gray-200);
+  --color-m3-primary-container: var(--arc-yellow-tint);
+  --color-m3-on-primary-container: var(--arc-black);
+
+  /* Typography — unchanged: Inter for UI, Archivo for display. */
   --font-sans: var(--font-inter);
-  --font-serif: var(--font-cormorant);
+  --font-display: var(--font-archivo);
 
   --text-2xs: 0.625rem;
   --text-2xs--line-height: 0.875rem;
@@ -44,7 +97,7 @@
 
 .thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 .thin-scrollbar::-webkit-scrollbar {
   width: 5px;
@@ -54,11 +107,11 @@
   background: transparent;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--color-border-strong);
   border-radius: 9999px;
 }
 .thin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: var(--color-secondary);
 }
 
 .reveal-hidden {
@@ -85,19 +138,34 @@
   animation: circleSweep1s 1000ms linear forwards;
 }
 
-@layer base {
-  button,
-  [role="button"],
-  a {
+/*
+ * Keyboard focus indicator (WCAG 2.4.7).
+ *
+ * This layer is declared after `utilities` on purpose: ~100 call sites across
+ * the public site, booking and admin still carry `focus:outline-none`, and
+ * without this floor they render no visible focus indicator at all. Pointer
+ * focus is still suppressed; keyboard focus is always visible.
+ *
+ * `tabindex="-1"` containers (e.g. the `main` skip-link target) are excluded:
+ * they are focused programmatically and must not draw a page-sized ring.
+ */
+@layer app-focus {
+  :focus:not(:focus-visible) {
     outline: none;
   }
 
-  button:focus,
-  button:focus-visible,
-  [role="button"]:focus,
-  [role="button"]:focus-visible,
-  a:focus,
-  a:focus-visible {
+  :focus-visible:not([tabindex="-1"]) {
+    outline: var(--arc-focus-ring-width) solid var(--arc-focus-ring-color);
+    outline-offset: var(--arc-focus-ring-offset);
+  }
+
+  /* The footer and kiosk are dark surfaces; a light ring stays visible there. */
+  footer :focus-visible:not([tabindex="-1"]) {
+    outline-color: var(--arc-white);
+  }
+
+  /* Compound search inputs where the outer rounded container owns focus styling. */
+  [data-arc-search-input]:focus-visible {
     outline: none;
   }
 }

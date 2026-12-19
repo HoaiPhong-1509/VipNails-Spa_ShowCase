@@ -6,6 +6,11 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { fetchApi, ApiError } from "../../../../../lib/api-client";
 import { Alert } from "../../../../../components/ui/Alert";
+import { Badge } from "../../../../../components/ui/Badge";
+import { Button } from "../../../../../components/ui/Button";
+import { EmptyState } from "../../../../../components/ui/EmptyState";
+import { Input } from "../../../../../components/ui/Input";
+import { SegmentedControl } from "../../../../../components/ui/SegmentedControl";
 import { Select } from "../../../../../components/ui/Select";
 import {
   ChevronLeft,
@@ -297,63 +302,41 @@ export default function AdminCustomerDetailPage() {
     switch (status) {
       case "COMPLETED":
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 leading-tight shrink-0">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 leading-tight shrink-0">
             Completed
           </span>
         );
       case "CHECKED_IN":
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/80 leading-tight shrink-0">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 leading-tight shrink-0">
             Checked In
           </span>
         );
       case "CONFIRMED":
-        return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 leading-tight shrink-0">
-            Confirmed
-          </span>
-        );
+        return <Badge tone="info" size="sm" className="shrink-0">Confirmed</Badge>;
       case "PENDING":
-        return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 leading-tight shrink-0">
-            Pending
-          </span>
-        );
+        return <Badge tone="warning" size="sm" className="shrink-0">Pending</Badge>;
       case "CANCELLED":
-        return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 leading-tight shrink-0">
-            Cancelled
-          </span>
-        );
+        return <Badge tone="neutral" size="sm" className="shrink-0">Cancelled</Badge>;
       case "NO_SHOW":
-        return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 leading-tight shrink-0">
-            No Show
-          </span>
-        );
+        return <Badge tone="danger" size="sm" className="shrink-0">No Show</Badge>;
       default:
-        return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 leading-tight shrink-0">
-            {status}
-          </span>
-        );
+        return <Badge tone="neutral" size="sm" className="shrink-0">{status}</Badge>;
     }
   };
 
   const getSourceBadge = (source: "ONLINE" | "WALK_IN") => {
     if (source === "WALK_IN") {
       return (
-        <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border border-purple-200/80 leading-tight shrink-0">
-          <Store className="h-2.5 w-2.5" />
-          <span>Walk-in</span>
-        </span>
+        <Badge tone="neutral" size="sm" icon={<Store className="h-2.5 w-2.5" />} className="shrink-0">
+          Walk-in
+        </Badge>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border border-sky-200/80 leading-tight shrink-0">
-        <Globe className="h-2.5 w-2.5" />
-        <span>Online</span>
-      </span>
+      <Badge tone="info" size="sm" icon={<Globe className="h-2.5 w-2.5" />} className="shrink-0">
+        Online
+      </Badge>
     );
   };
 
@@ -483,15 +466,17 @@ export default function AdminCustomerDetailPage() {
           <span>Back to Customer Directory</span>
         </Link>
 
-        <button
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
           onClick={refreshCustomer}
           disabled={isRefreshing}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/80 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
           title="Refresh customer data"
         >
           <RefreshCw className={`h-3.5 w-3.5 text-blue-600 ${isRefreshing ? "animate-spin" : ""}`} />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
       {saveSuccessMsg && (
@@ -507,7 +492,7 @@ export default function AdminCustomerDetailPage() {
             setIsMobileContactOpen(true);
           }
         }}
-        className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4 lg:cursor-default cursor-pointer hover:border-slate-300 lg:hover:border-slate-200/80 transition-all group active:scale-[0.99] lg:active:scale-100"
+        className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4 lg:cursor-default cursor-pointer hover:border-slate-300 lg:hover:border-slate-200/80 transition-colors group active:scale-[0.99] lg:active:scale-100"
       >
         <div className="flex items-center gap-3.5 sm:gap-4 w-full sm:w-auto min-w-0">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-blue-50 text-blue-600 font-bold flex items-center justify-center text-lg sm:text-xl shrink-0 border border-blue-100">
@@ -518,15 +503,14 @@ export default function AdminCustomerDetailPage() {
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight truncate">
                 {customer.name}
               </h1>
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold shrink-0 ${
-                  activitySummary.totalCompletedVisits >= 2
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                    : "bg-blue-50 text-blue-700 border border-blue-200/80"
-                }`}
+              <Badge
+                tone={activitySummary.totalCompletedVisits >= 2 ? "success" : "info"}
+                pill
+                outline
+                className="shrink-0"
               >
                 {activitySummary.totalCompletedVisits >= 2 ? "Returning Client" : "New Client"}
-              </span>
+              </Badge>
             </div>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 truncate">
               Member since {formatDate(customer.createdAt)} • Last updated {formatDate(customer.updatedAt)}
@@ -534,22 +518,24 @@ export default function AdminCustomerDetailPage() {
           </div>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="accent"
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             handleOpenEdit();
           }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-all shadow-2xs shrink-0 w-full sm:w-auto cursor-pointer"
+          className="w-full sm:w-auto shrink-0"
         >
           <Edit3 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           <span>Edit Profile</span>
-        </button>
+        </Button>
       </div>
 
       {/* Activity Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 shadow-2xs">
+        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80">
           <span className="text-[10px] sm:text-xs font-medium text-slate-500 block truncate">Completed Visits</span>
           <div className="text-xl sm:text-3xl font-bold text-slate-900 mt-0.5 sm:mt-1">
             {activitySummary.totalCompletedVisits}
@@ -557,7 +543,7 @@ export default function AdminCustomerDetailPage() {
           <span className="text-[11px] sm:text-xs text-slate-400 block mt-0.5 sm:mt-1 truncate">Check-in confirmed</span>
         </div>
 
-        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 shadow-2xs">
+        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80">
           <span className="text-[10px] sm:text-xs font-medium text-slate-500 block truncate">Total Bookings</span>
           <div className="text-xl sm:text-3xl font-bold text-blue-600 mt-0.5 sm:mt-1">
             {activitySummary.totalAppointments}
@@ -565,7 +551,7 @@ export default function AdminCustomerDetailPage() {
           <span className="text-[11px] sm:text-xs text-slate-400 block mt-0.5 sm:mt-1 truncate">Lifetime appointments</span>
         </div>
 
-        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 shadow-2xs">
+        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80">
           <span className="text-[10px] sm:text-xs font-medium text-slate-500 block truncate">Upcoming Bookings</span>
           <div className="text-xl sm:text-3xl font-bold text-sky-600 mt-0.5 sm:mt-1">
             {activitySummary.upcomingAppointmentsCount}
@@ -573,7 +559,7 @@ export default function AdminCustomerDetailPage() {
           <span className="text-[11px] sm:text-xs text-slate-400 block mt-0.5 sm:mt-1 truncate">Confirmed / Pending</span>
         </div>
 
-        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 shadow-2xs">
+        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80">
           <span className="text-[10px] sm:text-xs font-medium text-slate-500 block truncate">Total Spend</span>
           <div className="text-xl sm:text-3xl font-bold text-emerald-600 mt-0.5 sm:mt-1">
             ${activitySummary.totalSpend}
@@ -581,7 +567,7 @@ export default function AdminCustomerDetailPage() {
           <span className="text-[11px] sm:text-xs text-slate-400 block mt-0.5 sm:mt-1 truncate">Completed services</span>
         </div>
 
-        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 shadow-2xs col-span-2 lg:col-span-1">
+        <div className="bg-white rounded-xl p-3 sm:p-5 border border-slate-200/80 col-span-2 lg:col-span-1">
           <span className="text-[10px] sm:text-xs font-medium text-slate-500 block truncate">First Visit</span>
           <div className="text-sm sm:text-lg font-bold text-slate-900 mt-0.5 sm:mt-1 truncate">
             {formatDate(activitySummary.firstVisitDate)}
@@ -597,60 +583,38 @@ export default function AdminCustomerDetailPage() {
         {/* Left 2 Cols: Booking, Check-in & Reward Claims History */}
         <div className="lg:col-span-2 space-y-3.5">
           {/* Tabs */}
-          <div className="bg-white rounded-xl p-1 border border-slate-200/80 shadow-2xs flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setActiveTab("bookings")}
-              className={`flex-1 min-w-fit shrink-0 py-2 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-center flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === "bookings"
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span className="sm:hidden">Bookings ({bookingHistory.meta.total})</span>
-              <span className="hidden sm:inline">Booking History ({bookingHistory.meta.total})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("checkins")}
-              className={`flex-1 min-w-fit shrink-0 py-2 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-center flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === "checkins"
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <UserCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span className="sm:hidden">Check-ins ({checkInHistory.meta.total})</span>
-              <span className="hidden sm:inline">Check-in History ({checkInHistory.meta.total})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("claims")}
-              className={`flex-1 min-w-fit shrink-0 py-2 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-center flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap ${
-                activeTab === "claims"
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              }`}
-            >
-              <Award className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span className="sm:hidden">Rewards ({rewardClaims.meta.total})</span>
-              <span className="hidden sm:inline">Reward Claims ({rewardClaims.meta.total})</span>
-            </button>
-          </div>
+          <SegmentedControl
+            label="Customer activity history"
+            fullWidth
+            value={activeTab}
+            onValueChange={(next) => setActiveTab(next as "bookings" | "checkins" | "claims")}
+            options={[
+              {
+                value: "bookings",
+                label: `Booking History (${bookingHistory.meta.total})`,
+                accessory: <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+              },
+              {
+                value: "checkins",
+                label: `Check-in History (${checkInHistory.meta.total})`,
+                accessory: <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+              },
+              {
+                value: "claims",
+                label: `Reward Claims (${rewardClaims.meta.total})`,
+                accessory: <Award className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />,
+              },
+            ]}
+          />
 
           {/* Tab Content */}
-          <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200/80 shadow-2xs">
+          <div className="bg-white rounded-xl p-3 sm:p-4 border border-slate-200/80">
             {activeTab === "bookings" &&
               (bookingHistory.data.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">
-                  <Calendar className="h-9 w-9 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">
-                    No bookings found for this customer.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<Calendar className="h-6 w-6" />}
+                  title="No bookings found for this customer."
+                />
               ) : (
                 <>
                   <div
@@ -721,12 +685,10 @@ export default function AdminCustomerDetailPage() {
 
             {activeTab === "checkins" &&
               (checkInHistory.data.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">
-                  <UserCheck className="h-9 w-9 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">
-                    No completed check-ins recorded yet.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<UserCheck className="h-6 w-6" />}
+                  title="No completed check-ins recorded yet."
+                />
               ) : (
                 <>
                   <div
@@ -793,16 +755,11 @@ export default function AdminCustomerDetailPage() {
 
             {activeTab === "claims" &&
               (rewardClaims.data.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">
-                  <Award className="h-9 w-9 mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">
-                    No reward claims recorded for this customer.
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Reward codes unlocked via check-in milestones will appear
-                    here.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<Award className="h-6 w-6" />}
+                  title="No reward claims recorded for this customer."
+                  description="Reward codes unlocked via check-in milestones will appear here."
+                />
               ) : (
                 <>
                   <div
@@ -816,7 +773,7 @@ export default function AdminCustomerDetailPage() {
                         {/* Row 1: Code & Summary on Left; Status Badges on Right */}
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0 truncate">
-                            <span className="font-mono font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200/80 text-[10px] shrink-0">
+                            <span className="font-mono font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded text-[10px] shrink-0">
                               {claim.claimCode}
                             </span>
                             <span className="font-semibold text-slate-900 text-xs sm:text-[13px] truncate">
@@ -826,11 +783,11 @@ export default function AdminCustomerDetailPage() {
 
                           <div className="shrink-0 flex items-center gap-1.5">
                             {claim.isRedeemed ? (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">
                                 Redeemed
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700">
                                 Active
                               </span>
                             )}
@@ -871,7 +828,7 @@ export default function AdminCustomerDetailPage() {
 
         {/* Right 1 Col: Customer Contact & Info Card (Desktop only; hidden on mobile) */}
         <div className="hidden lg:block space-y-3.5">
-          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs space-y-4">
+          <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-sm font-bold text-slate-900">Contact & Profile</h3>
               <button
@@ -1067,14 +1024,17 @@ export default function AdminCustomerDetailPage() {
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fade-in">
           <div className="bg-white rounded-xl max-w-md w-full p-5 sm:p-6 shadow-xl relative border border-slate-200/80">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setIsEditOpen(false)}
               disabled={isSaving}
-              className="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
+              aria-label="Close modal"
+              className="absolute top-3.5 right-3.5 w-8 px-0 text-slate-400 hover:text-slate-700"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
 
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
               Edit Customer Profile
@@ -1096,13 +1056,12 @@ export default function AdminCustomerDetailPage() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Full Name *
                 </label>
-                <input
+                <Input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   placeholder="e.g. Jane Doe"
-                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
                 />
               </div>
 
@@ -1110,13 +1069,12 @@ export default function AdminCustomerDetailPage() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Phone Number *
                 </label>
-                <input
+                <Input
                   type="text"
                   required
                   value={editPhone}
                   onChange={(e) => setEditPhone(e.target.value)}
                   placeholder="e.g. (555) 010-0199"
-                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
                 />
                 <span className="text-[11px] text-slate-400 block mt-1">
                   Standard US 10-digit number. Phone is checked for duplicate account conflicts.
@@ -1127,32 +1085,32 @@ export default function AdminCustomerDetailPage() {
                 <label className="text-xs font-semibold text-slate-700 block mb-1">
                   Email Address (Optional)
                 </label>
-                <input
+                <Input
                   type="email"
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
                   placeholder="e.g. jane.doe@example.com"
-                  className="w-full px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
                 />
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setIsEditOpen(false)}
                   disabled={isSaving}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={isSaving}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+                  variant="accent"
+                  size="sm"
+                  isLoading={isSaving}
                 >
-                  {isSaving && <RefreshCw className="h-3.5 w-3.5 animate-spin" />}
-                  <span>{isSaving ? "Saving..." : "Save Changes"}</span>
-                </button>
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </Button>
               </div>
             </form>
           </div>

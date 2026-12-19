@@ -11,6 +11,7 @@ import {
 import { AppointmentsService } from './appointments.service';
 import { UpdateAppointmentStatusDto } from './dto/update-appointment-status.dto';
 import { GetAppointmentsQueryDto } from './dto/get-appointments-query.dto';
+import { GetDashboardStatsQueryDto } from './dto/get-dashboard-stats-query.dto';
 import { UpdateAppointmentServicesDto } from './dto/update-appointment-services.dto';
 import { CreateAdminWalkInDto } from './dto/create-admin-walkin.dto';
 import { CreateAdminAppointmentDto } from './dto/create-admin-appointment.dto';
@@ -33,8 +34,8 @@ export class AppointmentsController {
 
   @Get('dashboard-stats')
   @ApiOperation({ summary: 'Get dashboard statistics and overview schedule' })
-  getDashboardStats() {
-    return this.appointmentsService.getDashboardStats();
+  getDashboardStats(@Query() query: GetDashboardStatsQueryDto) {
+    return this.appointmentsService.getDashboardStats(query.range);
   }
 
   @Get()

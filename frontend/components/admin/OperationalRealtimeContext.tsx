@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, UserCheck, X } from "lucide-react";
+import {
+  ToastStack,
+  ToastStackProvider,
+  useToastStack,
+} from "../ui/ToastStack";
 import { fetchApi } from "../../lib/api-client";
 import {
   useAuthenticatedAdminId,
@@ -62,7 +66,7 @@ const OperationalRealtimeContext =
     toggleAudio: () => {},
   });
 
-export function OperationalRealtimeProvider({
+function OperationalRealtimeProviderInner({
   children,
   adminUserId: explicitAdminUserId,
 }: {
@@ -75,6 +79,7 @@ export function OperationalRealtimeProvider({
     (typeof explicitAdminUserId === "string" && explicitAdminUserId.trim().length > 0
       ? explicitAdminUserId.trim()
       : null) ?? contextAdminUserId;
+  const { toast, dismiss } = useToastStack();
   const [connectionState, setConnectionState] =
     React.useState<RealtimeConnectionState>("connecting");
   const [refreshTick, setRefreshTick] = React.useState(0);
@@ -91,10 +96,6 @@ export function OperationalRealtimeProvider({
   );
   const audioEnabledRef = React.useRef<boolean>(audioEnabled);
   const audioPlayerRef = React.useRef<RealtimeAudioPlayer | null>(null);
-  const [toasts, setToasts] = React.useState<RealtimeToastItem[]>([]);
-  const toastTimersRef = React.useRef<
-    Map<string, ReturnType<typeof setTimeout>>
-  >(new Map());
 
   React.useEffect(() => {
     audioEnabledRef.current = audioEnabled;
@@ -112,55 +113,23 @@ export function OperationalRealtimeProvider({
     });
   }, []);
 
-  const dismissToastById = React.useCallback((id: string) => {
-    const existingTimer = toastTimersRef.current.get(id);
-    if (existingTimer) {
-      clearTimeout(existingTimer);
-      toastTimersRef.current.delete(id);
-    }
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  }, []);
-
   const dismissAllToasts = React.useCallback(() => {
-    for (const timer of toastTimersRef.current.values()) {
-      clearTimeout(timer);
-    }
-    toastTimersRef.current.clear();
-    setToasts([]);
-  }, []);
+    dismiss();
+  }, [dismiss]);
 
   const showToast = React.useCallback(
     (id: string, kind: RealtimeToastKind) => {
-      const existingTimer = toastTimersRef.current.get(id);
-      if (existingTimer) {
-        clearTimeout(existingTimer);
-        toastTimersRef.current.delete(id);
-      }
-
-      setToasts((prev) => {
-        const filtered = prev.filter((item) => item.id !== id);
-        const next = [...filtered, { id, kind }];
-        if (next.length > MAX_VISIBLE_TOASTS) {
-          const evicted = next.slice(0, next.length - MAX_VISIBLE_TOASTS);
-          for (const item of evicted) {
-            const evictedTimer = toastTimersRef.current.get(item.id);
-            if (evictedTimer) {
-              clearTimeout(evictedTimer);
-              toastTimersRef.current.delete(item.id);
-            }
-          }
-          return next.slice(next.length - MAX_VISIBLE_TOASTS);
-        }
-        return next;
+      const isBooking = kind === "BOOKING";
+      const copy = isBooking ? GENERIC_BOOKING_TOAST : GENERIC_CHECKIN_TOAST;
+      toast({
+        id,
+        type: isBooking ? "success" : "info",
+        title: copy.title,
+        description: copy.description,
+        duration: TOAST_AUTO_DISMISS_MS,
       });
-
-      const timer = setTimeout(() => {
-        toastTimersRef.current.delete(id);
-        setToasts((prev) => prev.filter((item) => item.id !== id));
-      }, TOAST_AUTO_DISMISS_MS);
-      toastTimersRef.current.set(id, timer);
     },
-    [],
+    [toast],
   );
 
   React.useEffect(() => {
@@ -170,7 +139,6 @@ export function OperationalRealtimeProvider({
     }
 
     audioPlayerRef.current = new RealtimeAudioPlayer();
-    const activeTimers = toastTimersRef.current;
 
     const coordinator = new CrossTabRealtimeCoordinator({
       adminUserId: activeAdminUserId,
@@ -233,10 +201,6 @@ export function OperationalRealtimeProvider({
       coordinator.destroy();
       audioPlayerRef.current?.close();
       audioPlayerRef.current = null;
-      for (const timer of activeTimers.values()) {
-        clearTimeout(timer);
-      }
-      activeTimers.clear();
     };
   }, [activeAdminUserId, router, showToast, dismissAllToasts]);
 
@@ -290,53 +254,32 @@ export function OperationalRealtimeProvider({
   return (
     <OperationalRealtimeContext.Provider value={value}>
       {children}
-      {toasts.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs">
-          {toasts.map((toast) => {
-            const isBooking = toast.kind === "BOOKING";
-            const copy = isBooking
-              ? GENERIC_BOOKING_TOAST
-              : GENERIC_CHECKIN_TOAST;
-            return (
-              <div
-                key={toast.id}
-                role="status"
-                aria-live="polite"
-                className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg"
-              >
-                <div
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                    isBooking
-                      ? "bg-emerald-50 text-emerald-600"
-                      : "bg-blue-50 text-blue-600"
-                  }`}
-                >
-                  {isBooking ? (
-                    <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <UserCheck className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {copy.title}
-                  </p>
-                  <p className="text-xs text-slate-600">{copy.description}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dismissToastById(toast.id)}
-                  aria-label="Dismiss notification"
-                  className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </OperationalRealtimeContext.Provider>
+  );
+}
+
+export function OperationalRealtimeProvider({
+  children,
+  adminUserId,
+}: {
+  children: React.ReactNode;
+  adminUserId?: string | null;
+}) {
+  return (
+    <ToastStackProvider
+      duration={TOAST_AUTO_DISMISS_MS}
+      limit={MAX_VISIBLE_TOASTS}
+    >
+      <OperationalRealtimeProviderInner adminUserId={adminUserId}>
+        {children}
+      </OperationalRealtimeProviderInner>
+      <ToastStack
+        label="Operational notifications"
+        position="bottom-right"
+        visibleToasts={MAX_VISIBLE_TOASTS}
+        className="max-md:bottom-20"
+      />
+    </ToastStackProvider>
   );
 }
 

@@ -30,7 +30,7 @@ export function PrivacyContent({
       {/* Header */}
       {showHeader && (
         <div className="mb-12 md:mb-16 border-b border-default pb-8">
-          <div className="inline-flex items-center gap-2 text-accent text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
+          <div className="inline-flex items-center gap-2 text-accent-hover text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
             <Shield size={16} />
             <span>Legal &amp; Privacy Disclosures</span>
           </div>
@@ -255,7 +255,7 @@ export function PrivacyContent({
             <h2>7. Future Automated SMS Messaging Program (Planned Feature)</h2>
           </div>
 
-          <div className="bg-secondary/15 border-l-4 border-accent p-4 rounded-r-md text-sm text-primary space-y-1">
+          <div className="bg-surface-tint/45 border-l-4 border-accent p-4 rounded-r-md text-sm text-primary space-y-1">
             <p className="font-semibold flex items-center gap-1.5">
               <AlertCircle size={16} className="text-accent shrink-0" />
               <span>Notice of Planned Capability — Feature Not Currently Active</span>

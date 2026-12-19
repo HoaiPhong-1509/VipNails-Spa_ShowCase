@@ -7,7 +7,14 @@ import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { Input } from "../../../../components/ui/Input";
 import { Select } from "../../../../components/ui/Select";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { Checkbox } from "../../../../components/ui/Checkbox";
 import { ConfirmModal } from "../../../../components/ui/ConfirmModal";
+import { EmptyState } from "../../../../components/ui/EmptyState";
+import { MetricCard } from "../../../../components/ui/MetricCard";
+import { SearchField } from "../../../../components/ui/SearchField";
+import { SegmentedControl } from "../../../../components/ui/SegmentedControl";
 import { TableColumnFilter } from "../../../../components/admin/TableColumnFilter";
 import { MiniCalendarModal } from "../../../../components/ui/MiniCalendar";
 import { AdminMobileFAB, type MobileFabAction, type MobileFabFilterGroup } from "../../../../components/admin/AdminMobileFAB";
@@ -27,8 +34,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
-  Search,
-  ArrowRight,
   RefreshCw,
   Eye,
 } from "lucide-react";
@@ -582,169 +587,99 @@ function AdminEventsContent() {
         badge="Promotions & Loyalty"
         title="Check-in Events & Rewards"
       >
-        <button
+        <Button
+          type="button"
+          variant="accent"
+          size="sm"
           onClick={handleOpenCreateModal}
-          className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+          className="hidden md:inline-flex gap-1.5"
         >
           <Plus className="w-4 h-4" /> Create Event
-        </button>
+        </Button>
       </AdminPageHeader>
 
       {error && <Alert type="error" message={error} />}
 
       {/* 3 Overview Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
-        {/* Card 1: Active Promotion */}
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Current Promotion</span>
-            <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
-              <Gift className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="mt-3 sm:mt-4">
-            <h4 className="text-base sm:text-lg font-bold text-slate-900 truncate" title={activeEvent?.name || "No Active Event"}>
-              {activeEvent ? activeEvent.name : "None Running"}
-            </h4>
-            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span className="text-slate-500">
-                {activeEvent ? (
-                  <span className="font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full text-[11px]">
-                    Active on Kiosk
-                  </span>
-                ) : (
-                  <span className="font-medium text-slate-400">No Active Promotion</span>
-                )}
-              </span>
-              <span className="font-bold text-blue-600 truncate max-w-[160px] sm:max-w-none">
-                {activeEvent ? activeEvent.rewardTitle : "—"}
-              </span>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5">
+        <MetricCard
+          label="Current Promotion"
+          displayValue={activeEvent ? activeEvent.name : "None Running"}
+          change={activeEvent ? "Active on Kiosk" : "No Active Promotion"}
+          changeTone={activeEvent ? "up" : "neutral"}
+          context={activeEvent ? activeEvent.rewardTitle : "—"}
+          className="col-span-2 sm:col-span-1"
+        />
 
-        {/* Card 2: Rewards Unlocked */}
-        <div
+        <MetricCard
+          label="Total Rewards Earned"
+          value={claimsSummary.totalClaims}
+          change="Claims"
+          context="Lifetime customer perks"
           onClick={() => setActiveTab("claims")}
-          className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between col-span-1 cursor-pointer hover:border-slate-300 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-medium text-slate-500 truncate">
-              <span className="sm:hidden">Total Earned</span>
-              <span className="hidden sm:inline">Total Rewards Earned</span>
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-              <Award className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="mt-3 sm:mt-4">
-            <div className="flex items-baseline gap-1.5 sm:gap-2">
-              <span className="text-2xl sm:text-3xl font-bold text-slate-900 leading-none">
-                {claimsSummary.totalClaims}
-              </span>
-              <span className="text-xs text-slate-400 font-medium truncate">perks</span>
-            </div>
-            <div className="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-              <span className="hidden sm:inline">Lifetime customer perks</span>
-              <span className="text-blue-600 font-semibold hover:underline inline-flex items-center gap-1">
-                <span>Claims</span>
-                <ArrowRight className="w-3.5 h-3.5 inline" />
-              </span>
-            </div>
-          </div>
-        </div>
+        />
 
-        {/* Card 3: Pending Redemptions */}
-        <div
+        <MetricCard
+          label="Pending Redemption"
+          value={claimsSummary.pendingCount}
+          change="View"
+          context="Ready for checkout discount"
           onClick={() => {
             setActiveTab("claims");
             setClaimsStatus("PENDING");
             setClaimsPage(1);
           }}
-          className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between col-span-1 cursor-pointer hover:border-slate-300 transition-all"
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-xs font-medium text-slate-500 truncate">
-              <span className="sm:hidden">Pending</span>
-              <span className="hidden sm:inline">Pending Redemption</span>
-            </span>
-            <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-              <Clock className="h-4.5 w-4.5" />
-            </div>
-          </div>
-          <div className="mt-3 sm:mt-4">
-            <div className="flex items-baseline gap-1.5 sm:gap-2">
-              <span className="text-2xl sm:text-3xl font-bold text-amber-600 leading-none">
-                {claimsSummary.pendingCount}
-              </span>
-              <span className="text-xs text-slate-400 font-medium truncate">waiting</span>
-            </div>
-            <div className="mt-2 pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
-              <span className="hidden sm:inline">Ready for checkout discount</span>
-              <span className="text-amber-700 font-semibold hover:underline inline-flex items-center gap-1">
-                <span>View</span>
-                <ArrowRight className="w-3.5 h-3.5 inline" />
-              </span>
-            </div>
-          </div>
-        </div>
+        />
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex gap-1.5 p-1 bg-slate-100 rounded-lg w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveTab("events")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === "events"
-              ? "bg-white text-slate-900 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          <span>Promotions ({events.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("claims")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === "claims"
-              ? "bg-white text-slate-900 shadow-2xs"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <Gift className="w-4 h-4" />
-          <span>Reward Claims ({claimsSummary.totalClaims})</span>
-          {claimsSummary.pendingCount > 0 && (
-            <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.2 rounded-full font-bold">
-              {claimsSummary.pendingCount}
-            </span>
-          )}
-        </button>
+      <div className="max-w-full overflow-x-auto">
+        <SegmentedControl
+          label="Promotions and reward claims sections"
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as "events" | "claims")}
+          options={[
+            {
+              value: "events",
+              label: `Promotions (${events.length})`,
+              accessory: <Layers className="w-4 h-4" aria-hidden="true" />,
+            },
+            {
+              value: "claims",
+              label: `Reward Claims (${claimsSummary.totalClaims})`,
+              accessory: (
+                <span className="inline-flex items-center gap-1.5">
+                  <Gift className="w-4 h-4" aria-hidden="true" />
+                  {claimsSummary.pendingCount > 0 && (
+                    <Badge tone="warning" size="sm" pill>
+                      {claimsSummary.pendingCount}
+                    </Badge>
+                  )}
+                </span>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {/* TAB 1: PROMOTIONS LIST */}
       {activeTab === "events" && (
         <div className="space-y-4">
           {loading ? (
-            <div className="bg-white rounded-xl p-12 text-center text-sm font-semibold text-slate-400 border border-slate-200/80 shadow-2xs">
+            <div className="bg-white rounded-xl p-12 text-center text-sm font-semibold text-slate-400 border border-slate-200/80">
               Loading events...
             </div>
           ) : events.length === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 shadow-2xs">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-                <Gift className="h-6 w-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">No promotional events configured</h3>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-sm mx-auto">
-                Click &quot;Create Event&quot; above to set up your first check-in stamp card or welcome promotion.
-              </p>
-            </div>
+            <EmptyState
+              icon={<Gift className="h-6 w-6" />}
+              title="No promotional events configured"
+              description='Click "Create Event" above to set up your first check-in stamp card or welcome promotion.'
+              className="bg-white rounded-xl border border-slate-200/80"
+            />
           ) : (
             <>
               {/* Desktop Table View */}
-              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -765,10 +700,10 @@ function AdminEventsContent() {
                             <div className="text-xs text-slate-400 font-normal mt-0.5 flex items-center gap-1.5 flex-wrap">
                               {evt.startDate || evt.endDate ? (
                                 <span
-                                  className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md border ${
+                                  className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md ${
                                     evt.endDate && new Date(evt.endDate) < new Date()
-                                      ? "bg-amber-50/80 text-amber-700 border-amber-200/80 font-medium"
-                                      : "bg-slate-100 text-slate-600 border border-slate-200/60"
+                                      ? "bg-amber-50/80 text-amber-700 font-medium"
+                                      : "bg-slate-100 text-slate-600"
                                   }`}
                                 >
                                   <Calendar className="w-3 h-3 text-slate-500" />
@@ -787,17 +722,17 @@ function AdminEventsContent() {
                           </td>
                           <td className="py-3.5 px-3 text-xs font-semibold text-slate-700">
                             {evt.triggerType === "VISIT_COUNT" && (
-                              <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border border-blue-200/80 px-2.5 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 px-2.5 py-0.5 rounded-full">
                                 {evt.targetVisits} Check-ins
                               </span>
                             )}
                             {evt.triggerType === "FIRST_VISIT" && (
-                              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">
                                 1st Visit Only
                               </span>
                             )}
                             {evt.triggerType === "EVERY_VISIT" && (
-                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 border border-purple-200/80 px-2.5 py-0.5 rounded-full">
+                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full">
                                 Every Check-in
                               </span>
                             )}
@@ -816,7 +751,7 @@ function AdminEventsContent() {
                                     type="button"
                                     onClick={() => handleStatusClick(evt)}
                                     title="Active on Kiosk. Click to pause."
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 transition-all cursor-pointer shadow-2xs"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-all cursor-pointer"
                                   >
                                     <Power className="w-3 h-3 text-emerald-600" />
                                     <span>Active</span>
@@ -829,7 +764,7 @@ function AdminEventsContent() {
                                     type="button"
                                     onClick={() => handleStatusClick(evt)}
                                     title="Event expired. Click to edit and extend end date."
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/80 transition-all cursor-pointer shadow-2xs"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 transition-all cursor-pointer"
                                   >
                                     <Clock className="w-3 h-3 text-amber-600" />
                                     <span>Expired</span>
@@ -842,7 +777,7 @@ function AdminEventsContent() {
                                     type="button"
                                     onClick={() => handleStatusClick(evt)}
                                     title="Scheduled to start. Click to pause."
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80 transition-all cursor-pointer shadow-2xs"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-all cursor-pointer"
                                   >
                                     <Calendar className="w-3 h-3 text-blue-600" />
                                     <span>Upcoming</span>
@@ -854,7 +789,7 @@ function AdminEventsContent() {
                                   type="button"
                                   onClick={() => handleStatusClick(evt)}
                                   title="Paused. Click to activate."
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/80 transition-all cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
                                 >
                                   <Power className="w-3 h-3 text-slate-500" />
                                   <span>Paused</span>
@@ -923,7 +858,7 @@ function AdminEventsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleStatusClick(evt)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 cursor-pointer active:scale-95 transition-transform"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 cursor-pointer active:scale-95 transition-transform"
                               >
                                 <Power className="w-2.5 h-2.5 text-emerald-600" />
                                 <span>Active</span>
@@ -935,7 +870,7 @@ function AdminEventsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleStatusClick(evt)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 cursor-pointer active:scale-95 transition-transform"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 cursor-pointer active:scale-95 transition-transform"
                               >
                                 <Clock className="w-2.5 h-2.5 text-amber-600" />
                                 <span>Expired</span>
@@ -947,7 +882,7 @@ function AdminEventsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleStatusClick(evt)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 cursor-pointer active:scale-95 transition-transform"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 cursor-pointer active:scale-95 transition-transform"
                               >
                                 <Calendar className="w-2.5 h-2.5 text-blue-600" />
                                 <span>Upcoming</span>
@@ -958,7 +893,7 @@ function AdminEventsContent() {
                             <button
                               type="button"
                               onClick={() => handleStatusClick(evt)}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer active:scale-95 transition-transform"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 cursor-pointer active:scale-95 transition-transform"
                             >
                               <Power className="w-2.5 h-2.5 text-slate-500" />
                               <span>Paused</span>
@@ -981,14 +916,16 @@ function AdminEventsContent() {
                       </div>
 
                       <div className="shrink-0">
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => setSelectedEventDetail(evt)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 transition-colors cursor-pointer"
+                          className="gap-1"
                         >
                           <Eye className="w-3.5 h-3.5 text-slate-500" />
                           <span>Detail</span>
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -996,7 +933,7 @@ function AdminEventsContent() {
               </div>
 
               {/* Pagination Controls */}
-              <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+              <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
                 <div className="flex items-center gap-4 flex-wrap">
                   <span>
                     Showing{" "}
@@ -1110,30 +1047,19 @@ function AdminEventsContent() {
           <div className="space-y-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {/* Left: Search Bar */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none stroke-[1.8]" />
-                <input
-                  type="text"
-                  value={claimsSearchQuery}
-                  onChange={(e) => setClaimsSearchQuery(e.target.value)}
-                  placeholder="Search client name, phone, claim code, reward..."
-                  className="w-full pl-10 pr-10 py-2 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all font-medium"
-                />
-                {claimsSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClaimsSearchQuery("");
-                      setClaimsSearchTerm("");
-                      setClaimsPage(1);
-                    }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    title="Clear search"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
+              <SearchField
+                label="Search reward claims"
+                value={claimsSearchQuery}
+                onValueChange={(nextVal) => {
+                  setClaimsSearchQuery(nextVal);
+                  if (nextVal === "") {
+                    setClaimsSearchTerm("");
+                    setClaimsPage(1);
+                  }
+                }}
+                placeholder="Search client name, phone, claim code, reward..."
+                wrapperClassName="flex-1 max-w-md"
+              />
 
               {/* Right: Count */}
               <div className="text-xs font-semibold text-slate-500 hidden sm:block">
@@ -1148,7 +1074,7 @@ function AdminEventsContent() {
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 <span className="text-slate-400 font-medium">Active filters:</span>
                 {claimsSearchTerm && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                     Search: &ldquo;{claimsSearchTerm}&rdquo;
                     <button
                       type="button"
@@ -1164,7 +1090,7 @@ function AdminEventsContent() {
                   </span>
                 )}
                 {claimsStatus !== "ALL" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                     Status:{" "}
                     {claimsStatus === "PENDING" ? "Unused Perks" : "Redeemed"}
                     <button
@@ -1180,7 +1106,7 @@ function AdminEventsContent() {
                   </span>
                 )}
                 {claimsEvent !== "ALL" && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                     Campaign:{" "}
                     {events.find((e) => e.id === claimsEvent)?.name ||
                       "Selected"}
@@ -1214,50 +1140,52 @@ function AdminEventsContent() {
           </div>
 
           {claimsLoading ? (
-            <div className="bg-white rounded-xl p-12 text-center text-sm font-semibold text-slate-400 border border-slate-200/80 shadow-2xs">
+            <div className="bg-white rounded-xl p-12 text-center text-sm font-semibold text-slate-400 border border-slate-200/80">
               Loading reward claims...
             </div>
           ) : claims.length === 0 ? (
-            <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 shadow-2xs">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-                <Award className="h-6 w-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                {claimsSearchTerm ||
+            <EmptyState
+              icon={<Award className="h-6 w-6" />}
+              title={
+                claimsSearchTerm ||
                 claimsStatus !== "ALL" ||
                 claimsEvent !== "ALL"
                   ? "No reward claims match your filters"
-                  : "No rewards claimed yet"}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-sm mx-auto">
-                {claimsSearchTerm ||
+                  : "No rewards claimed yet"
+              }
+              description={
+                claimsSearchTerm ||
                 claimsStatus !== "ALL" ||
                 claimsEvent !== "ALL"
                   ? "Try adjusting your search keywords, status filter, or campaign selection."
-                  : "When customers complete check-in milestones, their unlocked reward codes will appear here for checkout redemption."}
-              </p>
-              {(claimsSearchTerm ||
+                  : "When customers complete check-in milestones, their unlocked reward codes will appear here for checkout redemption."
+              }
+              action={
+                claimsSearchTerm ||
                 claimsStatus !== "ALL" ||
-                claimsEvent !== "ALL") && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setClaimsSearchQuery("");
-                    setClaimsSearchTerm("");
-                    setClaimsStatus("ALL");
-                    setClaimsEvent("ALL");
-                    setClaimsPage(1);
-                  }}
-                  className="mt-4 px-3.5 py-2 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-                >
-                  Clear Filters
-                </button>
-              )}
-            </div>
+                claimsEvent !== "ALL" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setClaimsSearchQuery("");
+                      setClaimsSearchTerm("");
+                      setClaimsStatus("ALL");
+                      setClaimsEvent("ALL");
+                      setClaimsPage(1);
+                    }}
+                  >
+                    Clear Filters
+                  </Button>
+                ) : undefined
+              }
+              className="bg-white rounded-xl border border-slate-200/80"
+            />
           ) : (
             <>
               {/* Desktop Table View */}
-              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -1320,7 +1248,7 @@ function AdminEventsContent() {
                             )}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[11px]">
-                            <span className="bg-blue-50 text-blue-700 border border-blue-200/80 rounded-md px-1.5 py-0.5 font-semibold">
+                            <span className="bg-blue-50 text-blue-700 rounded-md px-1.5 py-0.5 font-semibold">
                               {claim.claimCode}
                             </span>
                           </td>
@@ -1329,12 +1257,12 @@ function AdminEventsContent() {
                           </td>
                           <td className="py-2.5 px-3">
                             {claim.isRedeemed ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600">
                                 <CheckCircle2 className="w-3 h-3 text-slate-500" />
                                 Redeemed
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-700">
                                 <Award className="w-3 h-3" />
                                 Unused Perk
                               </span>
@@ -1383,11 +1311,11 @@ function AdminEventsContent() {
                       </div>
                       <div className="shrink-0">
                         {claim.isRedeemed ? (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">
                             Redeemed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700">
                             Unused Perk
                           </span>
                         )}
@@ -1397,7 +1325,7 @@ function AdminEventsContent() {
                     {/* Row 2: Claim Code & Reward + Detail Button */}
                     <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0 truncate">
-                        <span className="font-mono font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200/80 text-[10px] shrink-0">
+                        <span className="font-mono font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded text-[10px] shrink-0">
                           {claim.claimCode}
                         </span>
                         <span className="text-[11px] font-medium text-slate-700 truncate">
@@ -1421,7 +1349,7 @@ function AdminEventsContent() {
               </div>
 
               {/* Pagination Controls */}
-              <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+              <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
                 <div className="flex items-center gap-4 flex-wrap">
                   <span>
                     Showing{" "}
@@ -1801,34 +1729,35 @@ function AdminEventsContent() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
+              <div className="pt-1">
+                <Checkbox
                   id="isActive"
+                  label="Activate this campaign immediately (runs on kiosk)"
                   checked={formData.isActive}
-                  onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="rounded h-4 w-4 text-blue-600 focus:ring-blue-600"
+                  onCheckedChange={(checkedState) =>
+                    setFormData({ ...formData, isActive: checkedState === true })
+                  }
                 />
-                <label htmlFor="isActive" className="text-xs font-semibold text-slate-900 cursor-pointer">
-                  Activate this campaign immediately (runs on kiosk)
-                </label>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
+                  variant="accent"
+                  size="sm"
+                  isLoading={submitting}
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? "Saving..." : (editingEventId ? "Save Changes" : "Create Campaign")}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
@@ -1881,7 +1810,7 @@ function AdminEventsContent() {
                   const status = getEventTimeStatus(selectedEventDetail);
                   if (status === "ACTIVE") {
                     return (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700">
                         <Power className="w-2.5 h-2.5 text-emerald-600" />
                         <span>Active</span>
                       </span>
@@ -1889,7 +1818,7 @@ function AdminEventsContent() {
                   }
                   if (status === "EXPIRED") {
                     return (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700">
                         <Clock className="w-2.5 h-2.5 text-amber-600" />
                         <span>Expired</span>
                       </span>
@@ -1897,14 +1826,14 @@ function AdminEventsContent() {
                   }
                   if (status === "UPCOMING") {
                     return (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700">
                         <Calendar className="w-2.5 h-2.5 text-blue-600" />
                         <span>Upcoming</span>
                       </span>
                     );
                   }
                   return (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">
                       <Power className="w-2.5 h-2.5 text-slate-500" />
                       <span>Paused</span>
                     </span>
@@ -2038,7 +1967,7 @@ function AdminEventsContent() {
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between py-1 border-b border-slate-100/70">
                 <span className="text-slate-500">Claim Code:</span>
-                <span className="font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 text-xs">
+                <span className="font-mono font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md text-xs">
                   {selectedClaimDetail.claimCode}
                 </span>
               </div>
@@ -2051,11 +1980,11 @@ function AdminEventsContent() {
               <div className="flex items-center justify-between py-1 border-b border-slate-100/70">
                 <span className="text-slate-500">Status:</span>
                 {selectedClaimDetail.isRedeemed ? (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600">
                     Redeemed
                   </span>
                 ) : (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700">
                     Unused Perk
                   </span>
                 )}

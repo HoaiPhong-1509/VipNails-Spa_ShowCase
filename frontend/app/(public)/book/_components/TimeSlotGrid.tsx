@@ -52,9 +52,9 @@ export function TimeSlotGrid({
     if (groupSlots.length === 0) return null;
     return (
       <div className="mb-6 last:mb-0 w-full min-w-0">
-        <h4 className="text-xs font-semibold text-[#786C65] uppercase tracking-wider mb-3 flex items-center gap-3">
+        <h4 className="text-xs font-semibold text-subtle uppercase tracking-wider mb-3 flex items-center gap-3">
           <span>{title}</span>
-          <span className="flex-1 h-px bg-[#E6DDD2]"></span>
+          <span className="flex-1 h-px bg-default" />
         </h4>
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 w-full">
           {groupSlots.map((slotItem) => {
@@ -72,12 +72,12 @@ export function TimeSlotGrid({
                   key={slotItem.time}
                   aria-disabled="true"
                   title="This time slot is fully booked"
-                  className="py-2 px-1.5 rounded-lg border border-stone-200/80 bg-stone-100/70 text-stone-400 text-center cursor-not-allowed select-none flex flex-col items-center justify-center min-h-[48px] transition-colors"
+                  className="py-2 px-1.5 rounded-lg border border-default bg-surface-subtle text-muted text-center cursor-not-allowed select-none flex flex-col items-center justify-center min-h-[48px]"
                 >
-                  <span className="text-xs sm:text-sm font-medium tabular-nums line-through opacity-60">
+                  <span className="text-xs sm:text-sm font-medium tabular-nums line-through opacity-75">
                     {timeLabel}
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
                     Full
                   </span>
                 </div>
@@ -88,11 +88,12 @@ export function TimeSlotGrid({
               <button
                 key={slotItem.time}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => onSelectSlot(slotItem.time)}
-                className={`py-2 px-1.5 rounded-lg border text-xs sm:text-sm transition-all text-center cursor-pointer tabular-nums flex flex-col items-center justify-center min-h-[48px] ${
+                className={`py-2 px-1.5 rounded-lg border text-xs sm:text-sm transition-colors text-center cursor-pointer tabular-nums flex flex-col items-center justify-center min-h-[48px] ${
                   isSelected
-                    ? 'bg-[#261C19] border-[#261C19] text-white font-semibold shadow-xs ring-2 ring-[#261C19]/20'
-                    : 'bg-white border-[#E6DDD2] text-[#261C19] font-medium hover:border-[#382A25] hover:bg-stone-50'
+                    ? 'bg-primary border-primary text-background font-semibold'
+                    : 'bg-surface border-default text-foreground font-medium hover:border-primary hover:bg-surface-subtle'
                 }`}
               >
                 <span>{timeLabel}</span>
@@ -107,8 +108,8 @@ export function TimeSlotGrid({
   return (
     <div className="w-full min-w-0">
       <div className="flex items-center justify-between mb-4">
-        <span className="text-xs font-medium text-[#786C65] inline-flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-[#8C7A70]" />
+        <span className="text-xs font-medium text-subtle inline-flex items-center gap-1.5">
+          <Clock className="w-3.5 h-3.5 text-accent" />
           <span>Salon time: {timezone.replace('_', ' ')}</span>
         </span>
       </div>

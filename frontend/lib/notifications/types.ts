@@ -30,13 +30,19 @@ export interface NotificationAppointmentDetail {
   checkedInAt: string | null;
   notes: string | null;
   totalDuration: number;
+  serviceDuration?: number;
+  bufferMinutes?: number;
   totalPrice: string;
   guests: Array<{
     guestIndex: number;
     totalDuration: number;
+    serviceDuration?: number;
+    bufferMinutes?: number;
     totalPrice: string;
     services: Array<{
       serviceName: string;
+      variantName?: string | null;
+      categoryName?: string | null;
       price: string;
       duration: number;
     }>;

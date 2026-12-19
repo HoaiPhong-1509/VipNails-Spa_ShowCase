@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { AdminSidebarProvider, useAdminSidebar } from "./AdminSidebarContext";
+import { AdminThemeProvider } from "./AdminThemeContext";
 import { SalonTimezoneProvider } from "./SalonTimezoneContext";
 import { NotificationProvider } from "./notifications/NotificationContext";
 import { OperationalRealtimeProvider } from "./OperationalRealtimeContext";
@@ -35,14 +36,16 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
 export function AdminLayoutShell({ children }: { children: React.ReactNode }) {
   return (
-    <SalonTimezoneProvider>
-      <AdminSidebarProvider>
-        <OperationalRealtimeProvider>
-          <NotificationProvider>
-            <DashboardLayoutContent>{children}</DashboardLayoutContent>
-          </NotificationProvider>
-        </OperationalRealtimeProvider>
-      </AdminSidebarProvider>
-    </SalonTimezoneProvider>
+    <AdminThemeProvider>
+      <SalonTimezoneProvider>
+        <AdminSidebarProvider>
+          <OperationalRealtimeProvider>
+            <NotificationProvider>
+              <DashboardLayoutContent>{children}</DashboardLayoutContent>
+            </NotificationProvider>
+          </OperationalRealtimeProvider>
+        </AdminSidebarProvider>
+      </SalonTimezoneProvider>
+    </AdminThemeProvider>
   );
 }

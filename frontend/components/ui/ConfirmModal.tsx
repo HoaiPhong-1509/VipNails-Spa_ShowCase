@@ -68,15 +68,17 @@ export function ConfirmModal({
               {title}
             </h3>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onCancel}
             disabled={isLoading}
             aria-label="Close dialog"
-            className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-8 px-0 text-slate-500 shrink-0"
           >
             <X size={15} />
-          </button>
+          </Button>
         </div>
 
         {/* Scrollable Body */}

@@ -817,7 +817,7 @@ describe('AdminNotificationsService', () => {
         findUnique: jest.fn().mockResolvedValue({
           id: apptUuid,
           customerName: 'Alice Nguyen',
-          customerPhone: '7045551234',
+          customerPhone: '5550101234',
           notes: 'Prefer gel manicure',
           partySize: 1,
           startAt: new Date('2026-12-01T16:00:00.000Z'),
@@ -874,6 +874,90 @@ describe('AdminNotificationsService', () => {
       expect(detail.appointment?.guests[0].services[0].serviceName).toBe(
         'Gel Manicure',
       );
+    });
+
+    it('enriches appointment notification detail with categoryName, variantName, serviceDuration, and bufferMinutes', async () => {
+      const apptUuid = '22222222-2222-4222-8222-222222222222';
+      mockPrisma.appointment = {
+        findUnique: jest.fn().mockResolvedValue({
+          id: apptUuid,
+          customerName: 'Phong Tran',
+          customerPhone: '5550101234',
+          notes: null,
+          partySize: 1,
+          startAt: new Date('2026-12-01T16:00:00.000Z'),
+          endAt: new Date('2026-12-01T17:00:00.000Z'),
+          status: 'PENDING',
+          source: 'ONLINE',
+          checkedInAt: null,
+          customer: { email: null },
+          guests: [
+            {
+              guestIndex: 1,
+              totalDuration: 60,
+              totalPrice: '85.00',
+              services: [
+                {
+                  serviceNameSnapshot: 'Organic Pedicure',
+                  priceSnapshot: '45.00',
+                  durationSnapshot: 25,
+                  service: {
+                    name: 'Organic Pedicure',
+                    variantName: 'Gel',
+                    category: { name: 'Pedicures' },
+                  },
+                },
+                {
+                  serviceNameSnapshot: 'Gel Manicure',
+                  priceSnapshot: '40.00',
+                  durationSnapshot: 25,
+                  service: {
+                    name: 'Gel Manicure',
+                    variantName: null,
+                    category: { name: 'Manicures' },
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      };
+
+      mockPrisma.notificationRecipient.findUnique.mockResolvedValue({
+        id: 'rec-2',
+        notificationId: 'notif-appt-2',
+        isRead: false,
+        readAt: null,
+        createdAt: new Date('2026-11-29T12:00:00.000Z'),
+        notification: {
+          id: 'notif-appt-2',
+          eventType: 'APPOINTMENT_CREATED',
+          category: NotificationCategory.APPOINTMENT,
+          title: 'New Appointment Booked',
+          body: 'New appointment received.',
+          entityType: 'APPOINTMENT',
+          entityId: apptUuid,
+          metadata: { appointmentId: apptUuid },
+          outbox: { payload: {} },
+        },
+      });
+
+      const detail = await service.getNotificationDetail(
+        'admin-1',
+        Role.MANAGER,
+        'notif-appt-2',
+      );
+
+      expect(detail.appointment?.totalDuration).toBe(60);
+      expect(detail.appointment?.serviceDuration).toBe(50);
+      expect(detail.appointment?.bufferMinutes).toBe(10);
+      expect(detail.appointment?.guests[0].serviceDuration).toBe(50);
+      expect(detail.appointment?.guests[0].bufferMinutes).toBe(10);
+      expect(detail.appointment?.guests[0].services[0]).toMatchObject({
+        serviceName: 'Organic Pedicure',
+        variantName: 'Gel',
+        categoryName: 'Pedicures',
+      });
     });
 
     it('skips DB lookup and returns appointment: null when entityId is not a valid UUID', async () => {

@@ -11,6 +11,7 @@ const termsPagePath = path.resolve(__dirname, "../app/(public)/terms/page.tsx");
 const termsContentPath = path.resolve(__dirname, "../components/legal/TermsContent.tsx");
 const footerPath = path.resolve(__dirname, "../components/public/PublicFooter.tsx");
 const sitemapPath = path.resolve(__dirname, "../app/sitemap.ts");
+const siteOriginPath = path.resolve(__dirname, "../lib/constants/site.ts");
 const bookingPagePath = path.resolve(__dirname, "../app/(public)/book/page.tsx");
 const kioskContentPath = path.resolve(__dirname, "../components/kiosk/CheckinContent.tsx");
 
@@ -25,7 +26,11 @@ test("Terms of Service - Page Implementation & Disclosures", () => {
 
   // 1. Metadata & Canonical URL
   assert.ok(content.includes("title: \"Terms of Service | VIP Nails & Spa\""), "Page title must be set properly");
-  assert.ok(content.includes("https://example.com/terms"), "Canonical URL must match production domain");
+  assert.ok(pageContent.includes('canonical: "/terms"'), "Canonical must be route-relative for metadataBase resolution");
+  assert.ok(
+    fs.readFileSync(siteOriginPath, "utf-8").includes('"https://vip-nails-spa-show-case-ywi6.vercel.app"'),
+    "Shared site origin must define the showcase Vercel host"
+  );
 
   // 2. Verified contact details
   assert.ok(content.includes("hello@example.com"), "Must include verified email hello@example.com");
@@ -81,7 +86,7 @@ test("Booking Form - Policy Notice & Mandatory Agreement on Review Step", () => 
 
   // Mandatory Terms checkbox
   assert.ok(content.includes('id="booking-terms-checkbox"'), "Must have booking-terms-checkbox");
-  assert.ok(content.includes('type="checkbox"'), "Must have checkbox input for Terms of Service");
+  assert.ok(content.includes('<Checkbox') || content.includes('type="checkbox"'), "Must have checkbox input for Terms of Service");
   assert.ok(content.includes("React.useState(false)"), "Checkbox must default to unselected");
   assert.ok(content.includes("CURRENT_TOS_VERSION"), "Must include CURRENT_TOS_VERSION");
   assert.ok(content.includes("CURRENT_TOS_EFFECTIVE_DATE"), "Must display CURRENT_TOS_EFFECTIVE_DATE");
@@ -101,7 +106,7 @@ test("Kiosk Check-in - Policy Links & Mandatory Agreement Integration", () => {
 
   // Mandatory Terms checkbox
   assert.ok(content.includes('id="kiosk-terms-checkbox"'), "Must have kiosk-terms-checkbox");
-  assert.ok(content.includes('type="checkbox"'), "Must have checkbox input for Terms in kiosk");
+  assert.ok(content.includes('<Checkbox') || content.includes('type="checkbox"'), "Must have checkbox input for Terms in kiosk");
   assert.ok(content.includes("useState(false)"), "Kiosk checkbox must default to unselected");
   assert.ok(content.includes("CURRENT_TOS_VERSION"), "Kiosk must include CURRENT_TOS_VERSION");
   assert.ok(content.includes("acceptedTerms: true"), "Must send acceptedTerms: true on kiosk check-in");

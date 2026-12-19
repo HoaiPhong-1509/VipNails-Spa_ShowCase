@@ -1,0 +1,63 @@
+@layer components {
+/* One surface, several actions: a shared border and radius, hairline dividers, no gaps. A single soft highlight travels under the
+   segments instead of each one lighting up; the dividers beside it step aside so it reads as one shape. */
+.group { --bg-h: var(--control-height-md); --bg-pad-x: 14px; --bg-inset: 3px; --bg-radius: var(--radius-control); --bg-divider: var(--border); --bg-divider-inset: 11px; --bg-highlight: var(--surface-muted); --bg-highlight-pressed: color-mix(in oklab, var(--surface-muted), var(--border-strong) 30%);
+  position: relative; isolation: isolate; display: inline-flex; max-width: 100%; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border: 1px solid var(--border); border-radius: var(--bg-radius); background: var(--surface); color: var(--foreground); vertical-align: middle; }
+.group::-webkit-scrollbar { display: none; }
+.sm { --bg-h: var(--control-height-sm); --bg-pad-x: 12px; --bg-divider-inset: 9px; }
+.md { --bg-h: var(--control-height-md); }
+/* Solid is the primary group: the foreground fill of a primary button, with the highlight and dividers mixed from the page color. */
+.solid { --bg-divider: color-mix(in oklab, var(--background) 20%, var(--foreground)); --bg-highlight: color-mix(in oklab, var(--background) 13%, var(--foreground)); --bg-highlight-pressed: color-mix(in oklab, var(--background) 22%, var(--foreground)); border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+.vertical { flex-direction: column; overflow: visible; --bg-divider-inset: 10px; }
+.group[aria-disabled="true"] { opacity: .52; }
+
+/* The travelling highlight. Motion sets its box to the active segment; the visible shape sits inset so the border stays crisp. */
+.highlight { position: absolute; z-index: 0; top: 0; left: 0; pointer-events: none; }
+.highlight::before { position: absolute; inset: var(--bg-inset); border-radius: calc(var(--bg-radius) - var(--bg-inset) - 1px); background: var(--bg-highlight); content: ""; transition: background-color var(--duration-fast) var(--ease-standard); }
+.highlight[data-pressed]::before { background: var(--bg-highlight-pressed); transition-duration: var(--duration-instant); }
+
+.segment { position: relative; z-index: 1; display: inline-flex; flex: none; min-width: calc(var(--bg-h) - 2px); height: calc(var(--bg-h) - 2px); align-items: center; justify-content: center; margin: 0; padding: 0 var(--bg-pad-x); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-size: var(--text-sm); font-weight: 500; letter-spacing: var(--tracking-body); line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.accent { color: var(--accent); }
+.danger { color: var(--danger); }
+.warning { color: var(--warning); }
+.vertical .segment { width: 100%; justify-content: flex-start; }
+.vertical .iconOnly { justify-content: center; padding: 0; }
+.iconOnly { width: calc(var(--bg-h) - 2px); padding: 0; }
+.segment[aria-disabled="true"] { cursor: not-allowed; }
+.segment[aria-disabled="true"] .content { opacity: .4; }
+.group[aria-disabled="true"] .segment { cursor: not-allowed; }
+/* Collapsed rows keep the icon and drop the label; the label moves to aria-label and the tooltip. */
+.compact .segment[data-collapsible] { width: calc(var(--bg-h) - 2px); padding: 0; }
+.compact .label[data-collapsible] { display: none; }
+
+/* Hairline dividers sit between segments and fade where the highlight arrives, so it never sits beside a line. */
+.segment + .segment::before { position: absolute; top: var(--bg-divider-inset); bottom: var(--bg-divider-inset); left: -.5px; width: 1px; background: var(--bg-divider); content: ""; pointer-events: none; transition: opacity var(--duration-fast) var(--ease-standard); }
+.vertical .segment + .segment::before { top: -.5px; right: var(--bg-divider-inset); bottom: auto; left: var(--bg-divider-inset); width: auto; height: 1px; }
+.segment[data-quiet]::before { opacity: 0; }
+
+/* The press answers inside the segment: content dips and springs back, the group and its neighbours stay still. */
+.content { position: relative; display: inline-flex; align-items: center; transition: transform var(--duration-spring) var(--ease-spring), opacity var(--duration-fast) var(--ease-standard); }
+.segment:active:not([aria-disabled="true"]) .content { transform: scale(.97); transition-duration: var(--duration-instant); transition-timing-function: var(--ease-standard); }
+.iconOnly:active:not([aria-disabled="true"]) .content { transform: scale(.9); }
+
+/* Reserved labels and the visible one share one grid cell, so the widest state sets the width and a change crossfades in place.
+   A label nobody reserved springs the slot to its width instead; content is clipped only while that happens. */
+.slot { position: relative; display: inline-flex; min-width: 0; align-items: center; justify-content: center; }
+.slot[data-morphing] { clip-path: inset(-50% calc(var(--space-3) * -1)); }
+.slotContent { display: inline-grid; flex: none; align-items: center; justify-items: center; }
+.slotContent > * { grid-area: 1 / 1; }
+.phase { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.sizer { visibility: hidden; pointer-events: none; }
+.iconBox { display: inline-block; width: 16px; height: 16px; flex: none; }
+.sm .phase { gap: 6px; }
+.icon { display: inline-flex; flex: none; }
+.icon svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.value { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.label { display: inline-block; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .content, .segment::before, .highlight::before { transition: none; }
+  .segment:active .content, .iconOnly:active .content { transform: none; }
+}
+}

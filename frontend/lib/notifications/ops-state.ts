@@ -176,18 +176,18 @@ export function formatNullableMs(
 export function getToneBadgeClasses(tone: StatusTone): string {
   switch (tone) {
     case 'healthy':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      return 'bg-emerald-50 text-emerald-700';
     case 'warning':
-      return 'bg-amber-50 text-amber-800 border-amber-200';
+      return 'bg-amber-50 text-amber-800';
     case 'critical':
-      return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-rose-50 text-rose-700';
     case 'disabled':
-      return 'bg-slate-100 text-slate-600 border-slate-200';
+      return 'bg-slate-100 text-slate-600';
     case 'unknown':
-      return 'bg-slate-100 text-slate-700 border-slate-300';
+      return 'bg-slate-100 text-slate-700';
     case 'neutral':
     default:
-      return 'bg-slate-50 text-slate-700 border-slate-200';
+      return 'bg-slate-100 text-slate-700';
   }
 }
 

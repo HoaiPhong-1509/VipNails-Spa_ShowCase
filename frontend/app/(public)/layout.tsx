@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import { fetchApi } from "../../lib/api-client";
 import { PublicHeader } from "../../components/public/PublicHeader";
 import { PublicFooter } from "../../components/public/PublicFooter";
+import { BookingContactWidget } from "../../components/public/BookingContactWidget";
 import JsonLd from "../../components/JsonLd";
 
 type BusinessInfoResponse = {
@@ -43,13 +44,24 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function PublicLayout({
+export default async function PublicLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Same cached request as `generateMetadata`; Next dedupes identical fetches.
+  let businessPhone: string | null = null;
+  try {
+    const data = await fetchApi<BusinessInfoResponse>("/api/public/business", {
+      next: { revalidate: 60 },
+    });
+    businessPhone = data?.settings?.phone ?? null;
+  } catch {
+    // The widget falls back to the confirmed salon phone number.
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-background font-sans text-foreground">
+    <div className="min-h-screen flex flex-col bg-background font-sans text-foreground overflow-x-clip">
       {/* Skip to main content link for keyboard and screen reader accessibility */}
       <a
         href="#main-content"
@@ -62,11 +74,12 @@ export default function PublicLayout({
       <PublicHeader />
 
       {/* Main Content */}
-      <main id="main-content" tabIndex={-1} className="flex-grow focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-grow min-w-0 focus:outline-none">
         {children}
       </main>
 
       <PublicFooter />
+      <BookingContactWidget phone={businessPhone} />
     </div>
   );
 }

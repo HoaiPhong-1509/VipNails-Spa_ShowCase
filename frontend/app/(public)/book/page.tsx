@@ -7,7 +7,7 @@ import { fetchApi } from "../../../lib/api-client";
 import { CURRENT_TOS_VERSION, CURRENT_TOS_EFFECTIVE_DATE } from "../../../lib/constants/policies";
 import { format, parseISO, startOfToday } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
-import { Check, AlertCircle, Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 
 import { Stepper } from "./_components/Stepper";
 import { StepHeader } from "./_components/StepHeader";
@@ -18,6 +18,17 @@ import { MobileBookingSummary } from "./_components/MobileBookingSummary";
 import { DatePicker } from "./_components/DatePicker";
 import { TimeSlotGrid } from "./_components/TimeSlotGrid";
 import { ReviewTicket } from "./_components/ReviewTicket";
+import { Button } from "../../../components/ui/Button";
+import { Input } from "../../../components/ui/Input";
+import { Textarea } from "../../../components/ui/Textarea";
+import { Alert } from "../../../components/ui/Alert";
+import { ChipGroup } from "../../../components/ui/ChipGroup";
+import { Checkbox } from "../../../components/ui/Checkbox";
+import {
+  ToastStack,
+  ToastStackProvider,
+  useToastStack,
+} from "../../../components/ui/ToastStack";
 
 type Service = { id: string; name: string; price: string; durationMinutes: number; variantName?: string | null; };
 type Category = { id: string; name: string; services: Service[]; };
@@ -43,8 +54,9 @@ let cachedBusinessSettings: {
   timezone: string;
 } | null = null;
 
-export default function BookingPage() {
+function BookingPageContent() {
   const router = useRouter();
+  const { toast } = useToastStack();
 
   // Data fetching
   const [categories, setCategories] = React.useState<Category[]>(cachedCategories || []);
@@ -62,7 +74,6 @@ export default function BookingPage() {
     timezone: 'America/New_York',
   });
   const [isLoadingInitial, setIsLoadingInitial] = React.useState(!cachedCategories);
-  const [globalError, setGlobalError] = React.useState<string | null>(null);
 
   // Today in salon timezone
   const salonTodayStr = React.useMemo(() => {
@@ -113,26 +124,16 @@ export default function BookingPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [success, setSuccess] = React.useState(false);
 
-  // Auto-dismiss center toast alert
-  const [toastMessage, setToastMessage] = React.useState<string | null>(null);
-  const toastTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
-
-  const showToast = (message: string) => {
-    if (toastTimeoutRef.current) {
-      clearTimeout(toastTimeoutRef.current);
-    }
-    setToastMessage(message);
-    toastTimeoutRef.current = setTimeout(() => {
-      setToastMessage(null);
-      setGlobalError(null);
-    }, 4000);
-  };
-
-  React.useEffect(() => {
-    return () => {
-      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
-    };
-  }, []);
+  const showToast = React.useCallback(
+    (message: string) => {
+      toast({
+        type: "error",
+        title: message,
+        duration: 4000,
+      });
+    },
+    [toast],
+  );
 
   React.useEffect(() => {
     if (cachedCategories && cachedBusinessSettings) {
@@ -161,11 +162,10 @@ export default function BookingPage() {
       })
       .catch(err => {
         const errorMsg = (err as Error).message;
-        setGlobalError(errorMsg);
         showToast(errorMsg);
       })
       .finally(() => setIsLoadingInitial(false));
-  }, []);
+  }, [showToast]);
 
   // Validation
   const maxCapacity = businessSettings.totalCapacity;
@@ -214,7 +214,6 @@ export default function BookingPage() {
       setIsLoadingSlots(true);
       setAvailableSlots([]);
       setSelectedSlotUtc(null);
-      setGlobalError(null);
     } else if (!isStep1Valid) {
       setIsLoadingSlots(false);
       setAvailableSlots([]);
@@ -278,7 +277,6 @@ export default function BookingPage() {
         .catch(err => {
           if (!ignore) {
             const errorMsg = (err as Error).message;
-            setGlobalError(errorMsg);
             showToast(errorMsg);
           }
         })
@@ -291,7 +289,7 @@ export default function BookingPage() {
     return () => {
       ignore = true;
     };
-  }, [selectedDateStr, isStep1Valid, partySize, guests]);
+  }, [selectedDateStr, isStep1Valid, partySize, guests, showToast]);
 
   // Handlers
   const handlePartySizeChange = (delta: number) => {
@@ -382,7 +380,6 @@ export default function BookingPage() {
     }
     
     setIsSubmitting(true);
-    setGlobalError(null);
     setTermsError(null);
 
     try {
@@ -409,14 +406,12 @@ export default function BookingPage() {
       const msg = (err as Error).message;
       if (msg.includes("time slot is no longer available") || msg.includes("just taken") || msg.includes("Conflict")) {
         const errorMsg = "Sorry, that time slot was just taken. Please choose another time.";
-        setGlobalError(errorMsg);
         showToast(errorMsg);
         setStep(2);
         setSelectedSlotUtc(null);
         // refresh availability would happen if we trigger a re-fetch, but let's just let the user pick another date or it stays empty until they click.
       } else {
         const fallbackMsg = "Something went wrong on our end. We're working on it, please try again later.";
-        setGlobalError(msg || fallbackMsg);
         showToast(msg || fallbackMsg);
       }
       idempotencyKeyRef.current = crypto.randomUUID();
@@ -449,43 +444,46 @@ export default function BookingPage() {
   if (success) {
     return (
       <div className="py-12 md:py-20 max-w-xl mx-auto px-4">
-        <div className="bg-white border border-[#E6DDD2] p-7 sm:p-10 rounded-lg text-center">
-          <div className="w-12 h-12 bg-[#261C19] text-white rounded-lg flex items-center justify-center mx-auto mb-5">
+        <div className="bg-surface border border-default p-7 sm:p-10 rounded-xl text-center">
+          <div className="w-12 h-12 bg-book text-on-book rounded-xl flex items-center justify-center mx-auto mb-5">
             <Check className="w-6 h-6 stroke-[2.5]" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-[#261C19] mb-2 tracking-tight">Booking Confirmed!</h1>
-          <p className="text-[#786C65] mb-7 text-sm sm:text-base">Thank you, {customerName}. We look forward to seeing you.</p>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-primary mb-2 tracking-tight">Booking Confirmed!</h1>
+          <p className="text-subtle mb-7 text-sm sm:text-base">Thank you, {customerName}. We look forward to seeing you.</p>
 
-          <div className="border-y border-[#E6DDD2] divide-y divide-[#EFEAE2] mb-7 text-left w-full">
+          <div className="border-y border-default divide-y divide-default mb-7 text-left w-full">
             <div className="flex justify-between items-center py-3 gap-4">
-              <span className="text-[#786C65] text-sm">Date & Time</span>
-              <span className="font-semibold text-[#261C19] text-sm sm:text-base text-right">
+              <span className="text-subtle text-sm">Date &amp; Time</span>
+              <span className="font-semibold text-foreground text-sm sm:text-base text-right">
                 {selectedSlotUtc ? `${formatInTimeZone(parseISO(selectedSlotUtc), businessSettings.timezone, 'MMM do, yyyy @ h:mm a')} (${businessSettings.timezone.replace('_', ' ')})` : ''}
               </span>
             </div>
             <div className="flex justify-between items-center py-3 gap-4">
-              <span className="text-[#786C65] text-sm">Party Size</span>
-              <span className="font-semibold text-[#261C19] text-sm sm:text-base">{partySize} {partySize > 1 ? 'Guests' : 'Guest'}</span>
+              <span className="text-subtle text-sm">Party Size</span>
+              <span className="font-semibold text-foreground text-sm sm:text-base">{partySize} {partySize > 1 ? 'Guests' : 'Guest'}</span>
             </div>
             <div className="flex justify-between items-center py-3 gap-4">
-              <span className="text-[#786C65] text-sm">Total Price</span>
-              <span className="font-bold text-[#261C19] text-lg sm:text-xl tabular-nums">${totalPrice}</span>
+              <span className="text-subtle text-sm">Total Price</span>
+              <span className="font-bold text-primary text-lg sm:text-xl tabular-nums">${totalPrice}</span>
             </div>
           </div>
 
-          <button
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
             onClick={() => router.push('/')}
-            className="w-full sm:w-auto bg-[#261C19] text-white px-7 py-3 rounded-lg font-semibold text-sm hover:bg-[#382A25] transition-colors cursor-pointer"
+            className="w-full sm:w-auto"
           >
             Back to Home
-          </button>
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 min-h-screen pb-28 lg:pb-14 min-w-0">
+    <div className="w-full max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6 py-6 sm:py-10 min-h-screen pb-28 lg:pb-14 min-w-0">
       <Stepper currentStep={step} />
 
       <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 w-full min-w-0">
@@ -518,35 +516,39 @@ export default function BookingPage() {
             />
 
             {/* Party size inline row */}
-            <div className="flex items-center justify-between gap-4 pb-5 mb-6 border-b border-[#EFEAE2]">
+            <div className="flex items-center justify-between gap-4 pb-5 mb-6 border-b border-default">
               <div>
-                <span className="font-medium text-[#261C19] block text-sm sm:text-base">How many people?</span>
-                <span className="text-xs text-[#786C65] block mt-0.5">
+                <span className="font-semibold text-foreground block text-sm sm:text-base">How many people?</span>
+                <span className="text-xs text-subtle block mt-0.5">
                   Maximum {maxCapacity} {maxCapacity > 1 ? 'guests' : 'guest'} per appointment
                 </span>
               </div>
-              <div className="inline-flex items-center border border-[#E6DDD2] bg-white rounded-md overflow-hidden shrink-0">
-                <button
+              <div className="inline-flex items-center border border-default bg-surface rounded-lg overflow-hidden shrink-0">
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handlePartySizeChange(-1)}
-                  className="w-8 h-8 hover:bg-[#FAF6F0] text-[#261C19] flex items-center justify-center disabled:opacity-30 transition-colors cursor-pointer border-r border-[#E6DDD2]"
+                  className="w-9 px-0 rounded-none border-r border-default"
                   disabled={partySize <= 1}
                   aria-label="Decrease party size"
                 >
                   <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-3.5 font-semibold text-[#261C19] min-w-[2.25rem] text-center text-sm tabular-nums">
+                </Button>
+                <span className="px-3.5 font-semibold text-foreground min-w-[2.25rem] text-center text-sm tabular-nums">
                   {partySize}
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handlePartySizeChange(1)}
-                  className="w-8 h-8 hover:bg-[#FAF6F0] text-[#261C19] flex items-center justify-center disabled:opacity-30 transition-colors cursor-pointer border-l border-[#E6DDD2]"
+                  className="w-9 px-0 rounded-none border-l border-default"
                   disabled={partySize >= maxCapacity}
                   aria-label="Increase party size"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -558,57 +560,34 @@ export default function BookingPage() {
               guestStatuses={guests.reduce((acc, g) => ({ ...acc, [g.guestIndex]: g.services.length > 0 }), {})}
             />
 
-            {/* Category Filter Pills (Compact, single line, horizontal scroll on mobile) */}
+            {/* Category Filter Chips (UIArc ChipGroup) */}
             {categoriesWithServices.length > 0 && (
-              <div
-                role="group"
-                aria-label="Filter services by category"
-                className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar scroll-smooth py-1 mb-6 -mx-4 px-4 sm:mx-0 sm:px-0"
-              >
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    setSelectedCategoryId("ALL");
-                    e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+              <div className="mb-6">
+                <ChipGroup
+                  label="Filter services by category"
+                  multiple={false}
+                  options={[
+                    { value: "ALL", label: "All" },
+                    ...categoriesWithServices.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    })),
+                  ]}
+                  value={[selectedCategoryId]}
+                  onValueChange={(next) => {
+                    setSelectedCategoryId(next[0] ?? "ALL");
                   }}
-                  aria-pressed={selectedCategoryId === "ALL"}
-                  className={`shrink-0 inline-flex items-center justify-center rounded-md px-3 sm:px-3.5 py-1.5 min-h-[32px] text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer focus:outline-none select-none active:scale-[0.98] ${
-                    selectedCategoryId === "ALL"
-                      ? "bg-[#261C19] text-[#FFFCF8] border border-[#261C19] shadow-xs"
-                      : "bg-[#FFFCF8] text-[#382A25] border border-[#E6DDD2] hover:border-[#D97706] hover:text-[#B45309] hover:bg-[#FAF6F0]"
-                  }`}
-                >
-                  All
-                </button>
-
-                {categoriesWithServices.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={(e) => {
-                      setSelectedCategoryId(cat.id);
-                      e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
-                    }}
-                    aria-pressed={selectedCategoryId === cat.id}
-                    className={`shrink-0 inline-flex items-center justify-center rounded-md px-3 sm:px-3.5 py-1.5 min-h-[32px] text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer focus:outline-none select-none active:scale-[0.98] ${
-                      selectedCategoryId === cat.id
-                        ? "bg-[#261C19] text-[#FFFCF8] border border-[#261C19] shadow-xs"
-                        : "bg-[#FFFCF8] text-[#382A25] border border-[#E6DDD2] hover:border-[#D97706] hover:text-[#B45309] hover:bg-[#FAF6F0]"
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
+                />
               </div>
             )}
 
-            <div className="space-y-8 animate-in fade-in duration-300">
+            <div className="space-y-8">
               {visibleCategories.map(cat => (
                 <div key={cat.id}>
-                  <h3 className="font-semibold text-[#261C19] text-sm pb-2 mb-2.5 border-b border-[#EFEAE2]">
+                  <h3 className="font-semibold text-primary text-sm pb-2 mb-3 border-b border-default">
                     {cat.name}
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     {cat.services.map(svc => {
                       const activeGuest = guests.find(g => g.guestIndex === activeGuestTab);
                       const isSelected = activeGuest?.services.some(s => s.id === svc.id) || false;
@@ -638,11 +617,11 @@ export default function BookingPage() {
                 maxAdvanceDays={businessSettings.maxAdvanceBookingDays}
               />
 
-              <div className="mt-7 pt-6 border-t border-[#E6DDD2] min-w-0 w-full">
+              <div className="mt-7 pt-6 border-t border-default min-w-0 w-full">
                 {isLoadingSlots ? (
                   <div className="flex justify-center items-center py-12">
-                    <div className="w-5 h-5 border-2 border-[#261C19]/20 border-t-[#261C19] rounded-full animate-spin mr-3"></div>
-                    <span className="text-[#786C65] text-sm font-medium">Finding available times...</span>
+                    <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin mr-3"></div>
+                    <span className="text-subtle text-sm font-medium">Finding available times...</span>
                   </div>
                 ) : availableSlots.length > 0 ? (
                   <TimeSlotGrid
@@ -652,9 +631,11 @@ export default function BookingPage() {
                     timezone={businessSettings.timezone}
                   />
                 ) : (
-                  <div className="border border-[#E6DDD2] bg-white text-[#786C65] p-5 rounded-md text-center text-sm font-medium" role="alert">
-                    No available times for this date. Please try another day.
-                  </div>
+                  <Alert
+                    type="info"
+                    title="No available times for this date"
+                    message="Please try another day."
+                  />
                 )}
               </div>
             </div>
@@ -666,30 +647,25 @@ export default function BookingPage() {
             <div className="space-y-5 max-w-2xl">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 <div>
-                  <label htmlFor="booking-customer-name" className="block text-sm font-medium text-[#261C19] mb-1.5">
+                  <label htmlFor="booking-customer-name" className="block text-sm font-medium text-foreground mb-1.5">
                     Full name <span className="text-error">*</span>
                   </label>
-                  <input
+                  <Input
                     id="booking-customer-name"
                     name="customerName"
                     type="text"
                     placeholder="e.g. Jane Doe"
                     value={customerName}
                     onChange={e => { setCustomerName(e.target.value); if (formErrors.name) setFormErrors(prev => ({...prev, name: undefined})); }}
-                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white border text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:ring-2 transition-colors text-sm sm:text-base ${
-                      formErrors.name
-                        ? 'border-error focus:border-error focus:ring-error/15'
-                        : 'border-[#D8CFC4] focus:border-[#261C19] focus:ring-[#261C19]/10'
-                    }`}
+                    error={formErrors.name}
                   />
-                  {formErrors.name && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.name}</p>}
                 </div>
 
                 <div>
-                  <label htmlFor="booking-customer-phone" className="block text-sm font-medium text-[#261C19] mb-1.5">
+                  <label htmlFor="booking-customer-phone" className="block text-sm font-medium text-foreground mb-1.5">
                     Phone number <span className="text-error">*</span>
                   </label>
-                  <input
+                  <Input
                     id="booking-customer-phone"
                     name="customerPhone"
                     type="tel"
@@ -697,28 +673,22 @@ export default function BookingPage() {
                     value={customerPhone}
                     onChange={handlePhoneChange}
                     maxLength={14}
-                    className={`w-full px-3.5 py-2.5 rounded-lg bg-white border text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:ring-2 transition-colors text-sm sm:text-base ${
-                      formErrors.phone
-                        ? 'border-error focus:border-error focus:ring-error/15'
-                        : 'border-[#D8CFC4] focus:border-[#261C19] focus:ring-[#261C19]/10'
-                    }`}
+                    error={formErrors.phone}
                   />
-                  {formErrors.phone && <p className="mt-1.5 text-xs text-error font-medium">{formErrors.phone}</p>}
                 </div>
               </div>
 
               <div>
-                <label htmlFor="booking-customer-notes" className="block text-sm font-medium text-[#261C19] mb-1.5">
-                  Notes &amp; special requests <span className="text-[#786C65] font-normal">(Optional)</span>
+                <label htmlFor="booking-customer-notes" className="block text-sm font-medium text-foreground mb-1.5">
+                  Notes &amp; special requests <span className="text-subtle font-normal">(Optional)</span>
                 </label>
-                <textarea
+                <Textarea
                   id="booking-customer-notes"
                   name="notes"
                   placeholder="Allergies, preferred technician, gentle handling, etc."
                   value={notes}
                   onChange={e => setNotes(e.target.value)}
                   rows={4}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D8CFC4] text-[#261C19] placeholder:text-[#9A8E86] focus:outline-none focus:border-[#261C19] focus:ring-2 focus:ring-[#261C19]/10 transition-colors text-sm sm:text-base resize-none"
                 />
               </div>
             </div>
@@ -742,34 +712,34 @@ export default function BookingPage() {
               <div className="mt-5 sm:mt-6 space-y-5">
                 {/* Mandatory Terms of Service Agreement Checkbox */}
                 <div className="space-y-2 py-1">
-                  <label
-                    htmlFor="booking-terms-checkbox"
-                    className="flex items-start gap-3 cursor-pointer select-none"
-                  >
-                    <input
+                  <div className="flex items-start gap-1.5">
+                    <Checkbox
                       id="booking-terms-checkbox"
-                      type="checkbox"
                       checked={acceptedTerms}
-                      onChange={(e) => {
-                        setAcceptedTerms(e.target.checked);
-                        if (e.target.checked && termsError) setTermsError(null);
+                      onCheckedChange={(checkedState) => {
+                        const isChecked = checkedState === true;
+                        setAcceptedTerms(isChecked);
+                        if (isChecked && termsError) setTermsError(null);
                       }}
                       aria-required="true"
                       aria-invalid={!!termsError}
                       aria-describedby={termsError ? "booking-terms-error" : undefined}
-                      className="mt-0.5 w-4 h-4 rounded-[4px] border-[#D0C6B9] text-[#261C19] focus:outline-none accent-[#261C19] cursor-pointer shrink-0"
+                      className="shrink-0"
                     />
-                    <span className="text-xs sm:text-sm text-[#382A25] leading-relaxed">
+                    <label
+                      htmlFor="booking-terms-checkbox"
+                      className="pt-2 text-xs sm:text-sm text-foreground leading-relaxed cursor-pointer select-none"
+                    >
                       I have reviewed and agree to the{" "}
                       <Link
                         href="/terms"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#261C19] underline hover:text-[#B45309] font-semibold focus:outline-none rounded-sm"
+                        className="text-primary underline hover:text-accent-hover font-semibold focus:outline-none rounded-sm"
                       >
                         Terms of Service
                       </Link>{" "}
-                      <span className="text-[11px] text-[#786C65] block sm:inline">
+                      <span className="text-[11px] text-muted block sm:inline">
                         (Version: {CURRENT_TOS_VERSION} &bull; Effective: {CURRENT_TOS_EFFECTIVE_DATE})
                       </span>{" "}
                       and acknowledge the{" "}
@@ -777,43 +747,44 @@ export default function BookingPage() {
                         href="/privacy"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#261C19] underline hover:text-[#B45309] font-semibold focus:outline-none rounded-sm"
+                        className="text-primary underline hover:text-accent-hover font-semibold focus:outline-none rounded-sm"
                       >
                         Privacy Policy
                       </Link>
                       .
-                    </span>
-                  </label>
+                    </label>
+                  </div>
                   {termsError && (
-                    <p
-                      id="booking-terms-error"
-                      role="alert"
-                      className="text-xs font-semibold text-error pl-7 animate-in fade-in"
-                    >
-                      {termsError}
-                    </p>
+                    <div id="booking-terms-error">
+                      <Alert
+                        type="error"
+                        title="Agreement Required"
+                        message={termsError}
+                      />
+                    </div>
                   )}
                 </div>
 
                 <div className="flex flex-row items-center justify-start gap-3">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="lg"
                     onClick={() => setStep(3)}
                     disabled={isSubmitting}
-                    className="px-5 sm:px-6 py-3 rounded-lg font-semibold text-[#261C19] bg-white border border-[#E6DDD2] hover:border-[#261C19] transition-colors text-xs sm:text-sm text-center shrink-0 cursor-pointer"
                   >
                     Back
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="brand"
+                    size="lg"
                     onClick={submitBooking}
+                    isLoading={isSubmitting}
                     disabled={isSubmitting}
-                    className="px-6 sm:px-7 py-3 rounded-lg font-semibold text-white bg-[#261C19] hover:bg-[#382A25] transition-colors inline-flex justify-center items-center text-xs sm:text-sm cursor-pointer"
                   >
-                    {isSubmitting ? (
-                      <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"></div> Confirming...</>
-                    ) : 'Confirm Appointment'}
-                  </button>
+                    {isSubmitting ? 'Confirming...' : 'Confirm Appointment'}
+                  </Button>
                 </div>
               </div>
             </div>
@@ -838,28 +809,21 @@ export default function BookingPage() {
           onBack={() => setStep(step - 1)}
         />
       )}
-
-      {/* Center Screen Popup Notification (Auto-Dismiss or Click to Dismiss) */}
-      {(toastMessage || globalError) && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none animate-in fade-in zoom-in-95 duration-200"
-          role="alert"
-          aria-live="assertive"
-        >
-          <div
-            onClick={() => {
-              setToastMessage(null);
-              setGlobalError(null);
-            }}
-            className="bg-[#261C19] text-white px-5 py-3.5 rounded-lg border border-[#382A25] max-w-sm sm:max-w-md flex items-center gap-3 pointer-events-auto cursor-pointer shadow-lg"
-          >
-            <AlertCircle className="w-4 h-4 text-[#FACC15] flex-shrink-0" />
-            <p className="text-sm font-medium leading-snug text-left flex-1">
-              {toastMessage || globalError}
-            </p>
-          </div>
-        </div>
-      )}
     </div>
+  );
+}
+
+export default function BookingPage() {
+  return (
+    <ToastStackProvider duration={4000} limit={3}>
+      <BookingPageContent />
+      <ToastStack
+        label="Booking alerts"
+        position="bottom-center"
+        visibleToasts={2}
+        hotkey={false}
+        className="max-lg:bottom-24"
+      />
+    </ToastStackProvider>
   );
 }

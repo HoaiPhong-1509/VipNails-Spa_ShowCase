@@ -4,8 +4,6 @@ import * as React from "react";
 import { fetchApi } from "../../../lib/api-client";
 import {
   X,
-  Check,
-  Loader2,
   Calendar,
   Clock,
   User,
@@ -13,7 +11,6 @@ import {
   Mail,
   Users,
   Scissors,
-  AlertCircle,
   Tag,
   Radio,
   ChevronDown,
@@ -21,13 +18,21 @@ import {
 import { parseISO, format } from "date-fns";
 import { fromZonedTime, toZonedTime, formatInTimeZone } from "date-fns-tz";
 import { useSalonTimezone } from "../SalonTimezoneContext";
+import { Alert } from "../../ui/Alert";
+import { Button } from "../../ui/Button";
+import { Checkbox } from "../../ui/Checkbox";
+import { EmptyState } from "../../ui/EmptyState";
+import { Input } from "../../ui/Input";
+import { SearchField } from "../../ui/SearchField";
 import { Select } from "../../ui/Select";
+import { Textarea } from "../../ui/Textarea";
 import { MiniCalendarModal } from "../../ui/MiniCalendar";
 import { TimePickerInput } from "../../ui/TimePicker";
 
 interface ServiceItem {
   id: string;
   name: string;
+  variantName?: string | null;
   price: string | number;
   durationMinutes: number | null;
   isActive: boolean;
@@ -109,6 +114,18 @@ export function CreateAppointmentModal({
     };
   }, [isOpen]);
 
+  // Allow closing with Escape key when not submitting or picking a date
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting && !isDatePickerOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSubmitting, isDatePickerOpen, onClose]);
+
   if (!isOpen) return null;
 
   const toggleService = (id: string) => {
@@ -149,6 +166,7 @@ export function CreateAppointmentModal({
   // Filter & group services
   const filteredServices = services.filter((s) =>
     s.name.toLowerCase().includes(serviceSearch.toLowerCase()) ||
+    s.variantName?.toLowerCase().includes(serviceSearch.toLowerCase()) ||
     s.category?.name.toLowerCase().includes(serviceSearch.toLowerCase())
   );
 
@@ -223,6 +241,11 @@ export function CreateAppointmentModal({
       aria-modal="true"
       aria-labelledby="create-appointment-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
     >
       <div className="bg-white rounded-xl shadow-xl border border-slate-200/80 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
@@ -233,24 +256,23 @@ export function CreateAppointmentModal({
           >
             New Appointment
           </h2>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 px-0 text-slate-400 hover:text-slate-600"
             aria-label="Close modal"
           >
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
-              <span>{error}</span>
-            </div>
+            <Alert type="error" message={error} />
           )}
 
           {/* Section 1: Customer Details */}
@@ -265,14 +287,14 @@ export function CreateAppointmentModal({
                   Customer Name <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                  <input
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none z-10" />
+                  <Input
                     type="text"
                     required
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g. Jane Smith"
-                    className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-900"
+                    className="pl-9 pr-3 text-xs sm:text-sm font-medium"
                   />
                 </div>
               </div>
@@ -282,15 +304,15 @@ export function CreateAppointmentModal({
                   Phone Number <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                  <input
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none z-10" />
+                  <Input
                     type="tel"
                     required
                     maxLength={14}
                     value={customerPhone}
                     onChange={handlePhoneChange}
                     placeholder="(555) 234-5678"
-                    className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-900"
+                    className="pl-9 pr-3 text-xs sm:text-sm font-medium"
                   />
                 </div>
               </div>
@@ -300,13 +322,13 @@ export function CreateAppointmentModal({
                   Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                  <input
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none z-10" />
+                  <Input
                     type="email"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
                     placeholder="e.g. jane@example.com"
-                    className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-900"
+                    className="pl-9 pr-3 text-xs sm:text-sm font-medium"
                   />
                 </div>
               </div>
@@ -316,14 +338,14 @@ export function CreateAppointmentModal({
                   Party Size
                 </label>
                 <div className="relative">
-                  <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                  <input
+                  <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none z-10" />
+                  <Input
                     type="number"
                     min={1}
                     max={10}
                     value={partySize}
                     onChange={(e) => setPartySize(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-900"
+                    className="pl-9 pr-3 text-xs sm:text-sm font-medium"
                   />
                 </div>
               </div>
@@ -426,29 +448,31 @@ export function CreateAppointmentModal({
 
           {/* Section 3: Select Services */}
           <div className="space-y-2.5 pt-2 border-t border-slate-100">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Scissors className="h-3.5 w-3.5 text-blue-600" />
                 Select Services ({selectedServiceIds.length})
               </h3>
-              <input
-                type="text"
+              <SearchField
+                wrapperClassName="w-full sm:w-48"
+                aria-label="Search services"
                 placeholder="Search services..."
                 value={serviceSearch}
-                onChange={(e) => setServiceSearch(e.target.value)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 w-40"
+                onValueChange={setServiceSearch}
+                className="text-xs"
               />
             </div>
 
             {isLoadingServices ? (
               <div className="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                <Clock className="h-4 w-4 animate-pulse text-blue-600" />
                 Loading salon services...
               </div>
             ) : services.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-lg">
-                No active services configured in salon settings.
-              </div>
+              <EmptyState
+                icon={<Scissors className="h-5 w-5" />}
+                title="No active services configured in salon settings."
+              />
             ) : (
               <div className="max-h-56 overflow-y-auto space-y-3 p-1 rounded-lg border border-slate-100 bg-slate-50/30">
                 {Array.from(categoriesMap.entries()).map(([catName, items]) => (
@@ -460,10 +484,17 @@ export function CreateAppointmentModal({
                       {items.map((svc) => {
                         const isSelected = selectedServiceIds.includes(svc.id);
                         return (
-                          <button
+                          <div
                             key={svc.id}
-                            type="button"
+                            role="button"
+                            tabIndex={0}
                             onClick={() => toggleService(svc.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                toggleService(svc.id);
+                              }
+                            }}
                             className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-center justify-between cursor-pointer ${
                               isSelected
                                 ? "bg-blue-50/80 border-blue-400 text-blue-900 shadow-2xs"
@@ -471,23 +502,28 @@ export function CreateAppointmentModal({
                             }`}
                           >
                             <div className="min-w-0 pr-2">
-                              <div className="text-xs font-semibold truncate">{svc.name}</div>
+                              <div className="text-xs font-semibold flex items-center gap-1.5 flex-wrap">
+                                <span className="truncate">{svc.name}</span>
+                                {svc.variantName && (
+                                  <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">
+                                    {svc.variantName}
+                                  </span>
+                                )}
+                              </div>
                               <div className="text-[11px] text-slate-400">
                                 {svc.durationMinutes && svc.durationMinutes > 0
                                   ? `${svc.durationMinutes} mins • $${Number(svc.price).toFixed(2)}`
                                   : `$${Number(svc.price).toFixed(2)}`}
                               </div>
                             </div>
-                            <div
-                              className={`w-4 h-4 rounded-md flex items-center justify-center border shrink-0 ${
-                                isSelected
-                                    ? "bg-blue-600 border-blue-600 text-white"
-                                    : "border-slate-300 bg-white"
-                              }`}
-                            >
-                              {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
-                            </div>
-                          </button>
+                            <span className="pointer-events-none shrink-0">
+                              <Checkbox
+                                checked={isSelected}
+                                tabIndex={-1}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
                         );
                       })}
                     </div>
@@ -502,12 +538,11 @@ export function CreateAppointmentModal({
             <label className="block text-xs font-semibold text-slate-700">
               Receptionist Notes <span className="text-slate-400 font-normal">(Optional)</span>
             </label>
-            <textarea
+            <Textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add any special requests, preferred nail technician, or notes..."
-              className="w-full p-2.5 text-xs sm:text-sm rounded-lg border border-slate-200/80 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-900"
             />
           </div>
         </form>
@@ -526,29 +561,27 @@ export function CreateAppointmentModal({
             )}
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="flex-1 sm:flex-initial px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="accent"
+              size="sm"
+              isLoading={isSubmitting}
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+              className="flex-1 sm:flex-initial"
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <span>Create Appointment</span>
-              )}
-            </button>
+              {isSubmitting ? "Saving..." : "Create Appointment"}
+            </Button>
           </div>
         </div>
       </div>

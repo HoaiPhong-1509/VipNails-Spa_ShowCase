@@ -1,0 +1,12 @@
+@layer components {
+  @media (max-width: 767px) {
+    .fullWidthMobile.fullWidthMobile {
+      width: var(--radix-popover-content-available-width, 100vw);
+      max-width: 100vw;
+      max-height: min(580px, calc(100dvh - 128px));
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { Button } from "../../../../components/ui/Button";
 import { Input } from "../../../../components/ui/Input";
 import { Select, type SelectOption } from "../../../../components/ui/Select";
 import { Alert } from "../../../../components/ui/Alert";
+import { Checkbox } from "../../../../components/ui/Checkbox";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { useSalonTimezone } from "../../../../components/admin/SalonTimezoneContext";
 import { ChevronRight, ChevronLeft, X } from "lucide-react";
@@ -203,6 +204,7 @@ export default function BusinessSettingsPage() {
 
   const [modalError, setModalError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const isSubmittingRef = React.useRef(false);
 
   // Field drafts for isolated editing
   const [draftName, setDraftName] = React.useState("");
@@ -382,6 +384,8 @@ export default function BusinessSettingsPage() {
 
   // Generic patch settings
   const saveSettings = async (payload: Partial<BusinessSettingsData>, successMessage: string) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setModalError(null);
     try {
@@ -399,6 +403,7 @@ export default function BusinessSettingsPage() {
     } catch (err: unknown) {
       setModalError((err as Error).message || "Failed to update settings.");
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -474,6 +479,8 @@ export default function BusinessSettingsPage() {
   // Save single day hours
   const handleSaveDayHours = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setModalError(null);
     try {
@@ -515,6 +522,7 @@ export default function BusinessSettingsPage() {
     } catch (err: unknown) {
       setModalError((err as Error).message || "Failed to update hours.");
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -522,6 +530,8 @@ export default function BusinessSettingsPage() {
   // Save all hours
   const handleSaveAllHours = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     setModalError(null);
     try {
@@ -550,6 +560,7 @@ export default function BusinessSettingsPage() {
     } catch (err: unknown) {
       setModalError((err as Error).message || "Failed to update hours.");
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -604,7 +615,7 @@ export default function BusinessSettingsPage() {
           ========================================================================= */}
 
       {/* Card 1: Business Information */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs hover:border-slate-300 hover:shadow-xs transition-all">
+      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 hover:border-slate-300 transition-colors">
         <button
           type="button"
           onClick={() => openSectionPanel("info")}
@@ -620,7 +631,7 @@ export default function BusinessSettingsPage() {
       </div>
 
       {/* Card 2: Booking & Capacity Configuration */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs hover:border-slate-300 hover:shadow-xs transition-all">
+      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 hover:border-slate-300 transition-colors">
         <button
           type="button"
           onClick={() => openSectionPanel("booking")}
@@ -636,7 +647,7 @@ export default function BusinessSettingsPage() {
       </div>
 
       {/* Card 3: Operating Hours */}
-      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 shadow-2xs hover:border-slate-300 hover:shadow-xs transition-all">
+      <div className="bg-white rounded-xl p-5 sm:p-6 border border-slate-200/80 hover:border-slate-300 transition-colors">
         <button
           type="button"
           onClick={() => openSectionPanel("hours")}
@@ -941,7 +952,7 @@ export default function BusinessSettingsPage() {
                                     Closed
                                   </span>
                                 ) : (
-                                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-md">
+                                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
                                     {formatDisplayTime(hour.openTime)} – {formatDisplayTime(hour.closeTime)}
                                   </span>
                                 )}
@@ -1278,23 +1289,14 @@ export default function BusinessSettingsPage() {
                           <span className="text-sm font-semibold text-slate-900">
                             {DAY_LABELS[draftDayHour.dayOfWeek]}
                           </span>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              id="closed-toggle"
-                              checked={draftDayHour.isClosed}
-                              onChange={(e) =>
-                                setDraftDayHour((prev) => ({ ...prev, isClosed: e.target.checked }))
-                              }
-                              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/20 cursor-pointer"
-                            />
-                            <label
-                              htmlFor="closed-toggle"
-                              className="text-xs font-medium text-slate-700 cursor-pointer select-none"
-                            >
-                              Closed all day
-                            </label>
-                          </div>
+                          <Checkbox
+                            id="closed-toggle"
+                            label="Closed all day"
+                            checked={draftDayHour.isClosed}
+                            onCheckedChange={(checkedState) =>
+                              setDraftDayHour((prev) => ({ ...prev, isClosed: checkedState === true }))
+                            }
+                          />
                         </div>
 
                         {!draftDayHour.isClosed && (
@@ -1356,28 +1358,19 @@ export default function BusinessSettingsPage() {
                           <div className="w-28 font-semibold text-slate-900 text-xs sm:text-sm">
                             {DAY_LABELS[hour.dayOfWeek] || hour.dayOfWeek}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              id={`all-closed-${hour.dayOfWeek}`}
-                              checked={hour.isClosed}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setDraftAllHours((prev) => {
-                                  const next = [...prev];
-                                  next[index] = { ...next[index], isClosed: checked };
-                                  return next;
-                                });
-                              }}
-                              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/20 cursor-pointer"
-                            />
-                            <label
-                              htmlFor={`all-closed-${hour.dayOfWeek}`}
-                              className="text-xs font-medium text-slate-600 cursor-pointer select-none"
-                            >
-                              Closed
-                            </label>
-                          </div>
+                          <Checkbox
+                            id={`all-closed-${hour.dayOfWeek}`}
+                            label="Closed"
+                            checked={hour.isClosed}
+                            onCheckedChange={(checkedState) => {
+                              const checked = checkedState === true;
+                              setDraftAllHours((prev) => {
+                                const next = [...prev];
+                                next[index] = { ...next[index], isClosed: checked };
+                                return next;
+                              });
+                            }}
+                          />
                           {!hour.isClosed ? (
                             <div className="flex items-center gap-2 sm:ml-auto">
                               <input

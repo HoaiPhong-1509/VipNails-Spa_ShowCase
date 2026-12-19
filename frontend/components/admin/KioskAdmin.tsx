@@ -2,10 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { fetchApi } from '@/lib/api-client';
-import { MonitorSmartphone, Trash2, KeyRound, Copy, Check, ShieldAlert, Search, X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { MonitorSmartphone, Trash2, KeyRound, X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { Alert } from '@/components/ui/Alert';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { CopyButton } from '@/components/ui/CopyButton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SearchField } from '@/components/ui/SearchField';
 import { Select } from '@/components/ui/Select';
 import { TableColumnFilter } from '@/components/admin/TableColumnFilter';
 import { AdminMobileFAB, type MobileFabAction, type MobileFabFilterGroup } from '@/components/admin/AdminMobileFAB';
@@ -114,14 +119,6 @@ export function KioskAdmin() {
     }
   };
 
-  const handleCopy = () => {
-    if (setupCode) {
-      navigator.clipboard.writeText(setupCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
   // Close pairing code modal on Escape key press
   useEffect(() => {
     if (!setupCode) return;
@@ -197,21 +194,22 @@ export function KioskAdmin() {
         badge="Devices"
         title="Kiosk Management"
       >
-        <button
+        <Button
+          type="button"
+          variant="accent"
+          size="sm"
           onClick={generateSetupCode}
           disabled={generating}
-          className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+          isLoading={generating}
+          className="hidden md:inline-flex"
         >
           <KeyRound className="w-4 h-4 stroke-[1.8]" />
           {generating ? 'Generating...' : 'Generate Setup Code'}
-        </button>
+        </Button>
       </AdminPageHeader>
 
       {error && (
-        <div className="bg-rose-50 text-rose-700 border border-rose-200 p-4 rounded-xl flex items-center gap-3">
-          <ShieldAlert className="w-5 h-5 flex-shrink-0 text-rose-600" />
-          <p className="text-xs sm:text-sm font-medium">{error}</p>
-        </div>
+        <Alert type="error" message={error} />
       )}
 
       {/* Enrolled Devices Section */}
@@ -222,23 +220,23 @@ export function KioskAdmin() {
             <h2 className="text-base font-semibold text-slate-900 mt-0.5">Enrolled Devices</h2>
           </div>
           {!loading && devices.length > 0 && (
-            <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+            <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
               {devices.length} {devices.length === 1 ? 'device' : 'devices'}
             </span>
           )}
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-xl p-12 text-center text-sm font-medium text-slate-400 border border-slate-200/80 shadow-2xs">
+          <div className="bg-white rounded-xl p-12 text-center text-sm font-medium text-slate-400 border border-slate-200/80">
             Loading devices...
           </div>
         ) : devices.length === 0 ? (
-          <div className="bg-white rounded-xl p-12 text-center flex flex-col items-center border border-slate-200/80 shadow-2xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-              <MonitorSmartphone className="w-6 h-6 stroke-[1.8]" />
-            </div>
-            <h3 className="text-sm font-semibold text-slate-900 mb-1">No devices enrolled</h3>
-            <p className="text-xs text-slate-500">Generate a setup code above to connect your first tablet.</p>
+          <div className="bg-white rounded-xl border border-slate-200/80">
+            <EmptyState
+              icon={<MonitorSmartphone className="w-6 h-6 stroke-[1.8]" />}
+              title="No devices enrolled"
+              description="Generate a setup code above to connect your first tablet."
+            />
           </div>
         ) : (
           <>
@@ -246,32 +244,16 @@ export function KioskAdmin() {
             <div className="space-y-2 mb-4">
               <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                 {/* Search Input */}
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none stroke-[1.8]" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setPage(1);
-                    }}
-                    placeholder="Search devices by name..."
-                    className="w-full pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-200/80 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors font-medium"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setPage(1);
-                      }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
-                      aria-label="Clear search"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
+                <SearchField
+                  wrapperClassName="flex-1 max-w-md"
+                  aria-label="Search devices by name"
+                  value={searchQuery}
+                  onValueChange={(val) => {
+                    setSearchQuery(val);
+                    setPage(1);
+                  }}
+                  placeholder="Search devices by name..."
+                />
 
                 <div className="text-xs font-semibold text-slate-500 hidden sm:block">
                   {filteredDevices.length} {filteredDevices.length === 1 ? "device" : "devices"}
@@ -283,7 +265,7 @@ export function KioskAdmin() {
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                   <span className="text-slate-400 font-medium">Active filters:</span>
                   {searchQuery && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                       Search: &ldquo;{searchQuery}&rdquo;
                       <button
                         type="button"
@@ -298,7 +280,7 @@ export function KioskAdmin() {
                     </span>
                   )}
                   {statusFilter !== "ALL" && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                       Status: {KIOSK_STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}
                       <button
                         type="button"
@@ -329,31 +311,32 @@ export function KioskAdmin() {
 
             {/* Filtered Empty State */}
             {filteredDevices.length === 0 && (
-              <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 shadow-2xs">
-                <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-                  <MonitorSmartphone className="h-6 h-6 stroke-[1.8]" />
-                </div>
-                <h3 className="text-sm font-semibold text-slate-900">No matching devices</h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                  No devices matched your search or status filter.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setStatusFilter("ALL");
-                    setPage(1);
-                  }}
-                  className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-                >
-                  Clear Filters
-                </button>
+              <div className="bg-white rounded-xl border border-slate-200/80">
+                <EmptyState
+                  icon={<MonitorSmartphone className="h-6 w-6 stroke-[1.8]" />}
+                  title="No matching devices"
+                  description="No devices matched your search or status filter."
+                  action={
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setStatusFilter("ALL");
+                        setPage(1);
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  }
+                />
               </div>
             )}
 
             {/* DESKTOP TABLE VIEW */}
             {paginatedDevices.length > 0 && (
-              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
+              <div className="hidden md:block bg-white rounded-xl border border-slate-200/80 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
                     <thead>
@@ -383,13 +366,13 @@ export function KioskAdmin() {
                           </td>
                           <td className="py-2.5 px-3.5">
                             {device.status === 'ACTIVE' ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <Badge tone="success" size="sm">
                                 Active
-                              </span>
+                              </Badge>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                              <Badge tone="neutral" size="sm">
                                 Revoked
-                              </span>
+                              </Badge>
                             )}
                           </td>
                           <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap text-[11px]">
@@ -400,13 +383,16 @@ export function KioskAdmin() {
                           </td>
                           <td className="py-2.5 px-3.5 text-right">
                             {device.status === 'ACTIVE' && (
-                              <button
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
                                 onClick={() => revokeDevice(device.id, device.name)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-600 hover:text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 rounded-md transition-colors cursor-pointer"
+                                className="h-7 min-h-7 px-2.5 text-xs"
                               >
                                 <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
                                 Revoke
-                              </button>
+                              </Button>
                             )}
                           </td>
                         </tr>
@@ -423,7 +409,7 @@ export function KioskAdmin() {
                 {paginatedDevices.map((device) => (
                   <div
                     key={device.id}
-                    className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-2xs space-y-3"
+                    className="bg-white rounded-xl p-4 border border-slate-200/80 space-y-3"
                   >
                     {/* Header: Device Name & Status */}
                     <div className="flex items-center justify-between gap-2.5">
@@ -441,13 +427,13 @@ export function KioskAdmin() {
                         </div>
                       </div>
                       {device.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
+                        <Badge tone="success" size="sm" className="shrink-0">
                           Active
-                        </span>
+                        </Badge>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
+                        <Badge tone="neutral" size="sm" className="shrink-0">
                           Revoked
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
@@ -470,13 +456,16 @@ export function KioskAdmin() {
                     {/* Actions Footer */}
                     {device.status === 'ACTIVE' && (
                       <div className="pt-2 border-t border-slate-100">
-                        <button
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
                           onClick={() => revokeDevice(device.id, device.name)}
-                          className="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          className="w-full"
                         >
                           <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" />
                           Revoke Device Access
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -486,7 +475,7 @@ export function KioskAdmin() {
 
             {/* Pagination Footer */}
             {filteredDevices.length > 0 && (
-              <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
+              <div className="bg-white rounded-xl p-4 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 mt-4">
                 <div className="flex items-center gap-4 flex-wrap">
                   <div className="text-xs text-slate-500">
                     Showing <span className="font-semibold text-slate-900">{(currentPage - 1) * limit + 1}</span> to{" "}
@@ -591,14 +580,16 @@ export function KioskAdmin() {
                   Single-Use Pairing Code
                 </h3>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setSetupCode(null)}
                 aria-label="Close dialog"
-                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-8 px-0 text-slate-500 shrink-0"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
             {/* Body */}
@@ -607,19 +598,15 @@ export function KioskAdmin() {
                 <div className="text-4xl sm:text-5xl font-mono tracking-[0.25em] text-slate-900 font-bold select-all">
                   {setupCode}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors text-slate-700 shrink-0 cursor-pointer"
-                  title="Copy Code"
-                  aria-label="Copy Pairing Code"
-                >
-                  {copied ? (
-                    <Check className="w-5 h-5 text-emerald-600 stroke-[2]" />
-                  ) : (
-                    <Copy className="w-5 h-5 stroke-[1.8]" />
-                  )}
-                </button>
+                <CopyButton
+                  value={setupCode}
+                  iconOnly
+                  label="Copy Pairing Code"
+                  onCopied={() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                />
               </div>
 
               {copied && (

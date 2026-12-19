@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { GetAvailabilityDto } from './dto/get-availability.dto';
 import { GetAppointmentsQueryDto } from './dto/get-appointments-query.dto';
+import { type DashboardStatsRange } from './dto/get-dashboard-stats-query.dto';
 import {
   GetCheckInsQueryDto,
   isValidCalendarDate,
@@ -41,10 +42,10 @@ import {
   set,
   startOfDay,
   endOfDay,
-  startOfMonth,
-  endOfMonth,
   addHours,
   addDays,
+  subDays,
+  format,
 } from 'date-fns';
 import { toZonedTime, fromZonedTime, formatInTimeZone } from 'date-fns-tz';
 import { normalizePhone } from '../utils/phone.util';
@@ -96,6 +97,65 @@ export class AppointmentsService {
       'SATURDAY',
     ];
     return days[date.getDay()];
+  }
+
+  private formatServiceDisplayName(
+    baseName: string,
+    variantName?: string | null,
+    categoryName?: string | null,
+  ): string {
+    let label = baseName.trim();
+    const trimmedVariant = variantName?.trim();
+    if (
+      trimmedVariant &&
+      !label.toLowerCase().includes(`(${trimmedVariant.toLowerCase()})`)
+    ) {
+      label = `${label} (${trimmedVariant})`;
+    }
+    const trimmedCategory = categoryName?.trim();
+    if (
+      trimmedCategory &&
+      !label.toLowerCase().startsWith(`${trimmedCategory.toLowerCase()} ·`) &&
+      !label.toLowerCase().startsWith(`${trimmedCategory.toLowerCase()} -`)
+    ) {
+      label = `${trimmedCategory} · ${label}`;
+    }
+    return label;
+  }
+
+  private computeGuestDurationBreakdown(guest: {
+    totalDuration?: number | null;
+    services?: Array<{ durationSnapshot?: number | null }>;
+  }) {
+    const totalDuration = guest.totalDuration || 0;
+    const hasServices =
+      Array.isArray(guest.services) && guest.services.length > 0;
+    const serviceDuration = hasServices
+      ? guest.services!.reduce((sum, s) => sum + (s.durationSnapshot || 0), 0)
+      : totalDuration;
+    const bufferMinutes = hasServices
+      ? Math.max(0, totalDuration - serviceDuration)
+      : 0;
+    return { serviceDuration, bufferMinutes, totalDuration };
+  }
+
+  private computeAppointmentDurationBreakdown(
+    guests: Array<{
+      totalDuration?: number | null;
+      services?: Array<{ durationSnapshot?: number | null }>;
+    }>,
+  ) {
+    const totalDuration = guests.reduce(
+      (max, g) => Math.max(max, g.totalDuration || 0),
+      0,
+    );
+    const serviceDuration = guests.reduce(
+      (max, g) =>
+        Math.max(max, this.computeGuestDurationBreakdown(g).serviceDuration),
+      0,
+    );
+    const bufferMinutes = Math.max(0, totalDuration - serviceDuration);
+    return { totalDuration, serviceDuration, bufferMinutes };
   }
 
   private buildPhoneSearchConditions(
@@ -173,6 +233,9 @@ export class AppointmentsService {
         id: { in: Array.from(serviceIds) },
         isActive: true,
         category: { isActive: true },
+      },
+      include: {
+        category: { select: { name: true } },
       },
     });
 
@@ -372,6 +435,9 @@ export class AppointmentsService {
         isActive: true,
         category: { isActive: true },
       },
+      include: {
+        category: { select: { name: true } },
+      },
     });
 
     if (services.length !== serviceIds.size) {
@@ -406,7 +472,11 @@ export class AppointmentsService {
         return {
           serviceId: service.id,
           orderIndex: idx,
-          serviceNameSnapshot: service.name,
+          serviceNameSnapshot: this.formatServiceDisplayName(
+            service.name,
+            service.variantName,
+            service.category?.name,
+          ),
           priceSnapshot: service.price,
           durationSnapshot: service.durationMinutes,
         };
@@ -763,7 +833,26 @@ export class AppointmentsService {
             some: {
               services: {
                 some: {
-                  serviceNameSnapshot: { contains: term, mode: 'insensitive' },
+                  OR: [
+                    {
+                      serviceNameSnapshot: {
+                        contains: term,
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      service: {
+                        variantName: { contains: term, mode: 'insensitive' },
+                      },
+                    },
+                    {
+                      service: {
+                        category: {
+                          name: { contains: term, mode: 'insensitive' },
+                        },
+                      },
+                    },
+                  ],
                 },
               },
             },
@@ -795,7 +884,19 @@ export class AppointmentsService {
           customer: true,
           guests: {
             include: {
-              services: true,
+              services: {
+                orderBy: { orderIndex: 'asc' },
+                include: {
+                  service: {
+                    select: {
+                      id: true,
+                      name: true,
+                      variantName: true,
+                      category: { select: { name: true } },
+                    },
+                  },
+                },
+              },
             },
             orderBy: { guestIndex: 'asc' },
           },
@@ -809,7 +910,54 @@ export class AppointmentsService {
     const totalPages = Math.ceil(total / limit) || 1;
 
     const data = appointments.map((appt) => {
-      const allServices = appt.guests.flatMap((g) => g.services);
+      const guests = appt.guests.map((g) => {
+        const guestDuration = this.computeGuestDurationBreakdown(g);
+        const services = g.services.map((s) => {
+          const serviceRel = (
+            s as typeof s & {
+              serviceId?: string | null;
+              service?: {
+                id?: string;
+                name?: string;
+                variantName?: string | null;
+                category?: { name: string } | null;
+              } | null;
+            }
+          ).service;
+          const variantName = serviceRel?.variantName ?? null;
+          const categoryName = serviceRel?.category?.name ?? null;
+          const serviceName = serviceRel?.name ?? s.serviceNameSnapshot;
+          const formattedName = this.formatServiceDisplayName(
+            s.serviceNameSnapshot,
+            variantName,
+            categoryName,
+          );
+          return {
+            id: s.id,
+            serviceId:
+              (s as typeof s & { serviceId?: string | null }).serviceId ?? null,
+            orderIndex: s.orderIndex,
+            serviceNameSnapshot: formattedName,
+            serviceName,
+            variantName,
+            categoryName,
+            priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
+            durationSnapshot: s.durationSnapshot,
+          };
+        });
+
+        return {
+          id: g.id,
+          guestIndex: g.guestIndex,
+          totalDuration: g.totalDuration,
+          serviceDuration: guestDuration.serviceDuration,
+          bufferMinutes: guestDuration.bufferMinutes,
+          totalPrice: Number(g.totalPrice || 0).toFixed(2),
+          services,
+        };
+      });
+
+      const allServices = guests.flatMap((g) => g.services);
       const serviceNameSnapshot =
         allServices.length > 0
           ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
@@ -818,31 +966,18 @@ export class AppointmentsService {
         (acc, g) => acc + Number(g.totalPrice || 0),
         0,
       );
-      const totalDuration = appt.guests.reduce(
-        (max, g) => Math.max(max, g.totalDuration || 0),
-        0,
+      const apptDuration = this.computeAppointmentDurationBreakdown(
+        appt.guests,
       );
-
-      const guests = appt.guests.map((g) => ({
-        id: g.id,
-        guestIndex: g.guestIndex,
-        totalDuration: g.totalDuration,
-        totalPrice: Number(g.totalPrice || 0).toFixed(2),
-        services: g.services.map((s) => ({
-          id: s.id,
-          orderIndex: s.orderIndex,
-          serviceNameSnapshot: s.serviceNameSnapshot,
-          priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
-          durationSnapshot: s.durationSnapshot,
-        })),
-      }));
 
       return {
         ...appt,
         customerEmail: appt.customer?.email || null,
         serviceNameSnapshot,
         priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
-        durationSnapshot: totalDuration,
+        durationSnapshot: apptDuration.totalDuration,
+        serviceDuration: apptDuration.serviceDuration,
+        bufferMinutes: apptDuration.bufferMinutes,
         guests,
       };
     });
@@ -1036,148 +1171,285 @@ export class AppointmentsService {
     }
   }
 
-  async getDashboardStats() {
-    const settings = await this.prisma.businessSettings.findFirst({
-      include: {
-        businessHours: true,
-      },
-    });
+  async getDashboardStats(rangeParam?: DashboardStatsRange) {
+    const range: DashboardStatsRange =
+      rangeParam === '7d' || rangeParam === '90d' ? rangeParam : '30d';
+    const days = range === '7d' ? 7 : range === '90d' ? 90 : 30;
 
+    const settings = await this.prisma.businessSettings.findFirst();
     const timezone = settings?.timezone || 'America/New_York';
     const nowUtc = new Date();
     const nowZoned = toZonedTime(nowUtc, timezone);
 
-    const todayStartUtc = fromZonedTime(startOfDay(nowZoned), timezone);
-    const todayEndUtc = fromZonedTime(endOfDay(nowZoned), timezone);
+    const currentStartZoned = startOfDay(subDays(nowZoned, days - 1));
+    const currentEndZoned = endOfDay(nowZoned);
+    const previousStartZoned = startOfDay(subDays(currentStartZoned, days));
+    const previousEndZoned = endOfDay(subDays(currentStartZoned, 1));
 
-    const monthStartUtc = fromZonedTime(startOfMonth(nowZoned), timezone);
-    const monthEndUtc = fromZonedTime(endOfMonth(nowZoned), timezone);
+    const currentStartUtc = fromZonedTime(currentStartZoned, timezone);
+    const currentEndUtc = fromZonedTime(currentEndZoned, timezone);
+    const previousStartUtc = fromZonedTime(previousStartZoned, timezone);
+    const previousEndUtc = fromZonedTime(previousEndZoned, timezone);
 
-    const dayOfWeekStr = this.getDayOfWeekString(nowZoned) as DayOfWeek;
-    const todayBusinessHour = settings?.businessHours?.find(
-      (h) => h.dayOfWeek === dayOfWeekStr,
-    );
-
-    let todayHours = 'Closed';
-    let isOpenToday = false;
-    if (todayBusinessHour && !todayBusinessHour.isClosed) {
-      isOpenToday = true;
-      todayHours = `${todayBusinessHour.openTime || '09:00'} - ${todayBusinessHour.closeTime || '19:00'}`;
-    }
-
-    const [
-      todayAppointments,
-      monthAppointments,
-      totalCustomers,
-      activeKiosksCount,
-      popularServices,
-    ] = await Promise.all([
+    const [currentAppointments, previousAppointments] = await Promise.all([
       this.prisma.appointment.findMany({
         where: {
-          startAt: { gte: todayStartUtc, lte: todayEndUtc },
+          startAt: { gte: currentStartUtc, lte: currentEndUtc },
         },
         include: {
+          customer: {
+            select: { email: true },
+          },
           guests: {
             include: {
-              services: true,
+              services: {
+                orderBy: { orderIndex: 'asc' },
+                include: {
+                  service: {
+                    select: {
+                      id: true,
+                      name: true,
+                      variantName: true,
+                      category: { select: { name: true } },
+                    },
+                  },
+                },
+              },
             },
             orderBy: { guestIndex: 'asc' },
           },
         },
-        orderBy: { startAt: 'asc' },
+        orderBy: [{ startAt: 'desc' }, { createdAt: 'desc' }],
       }),
       this.prisma.appointment.findMany({
         where: {
-          startAt: { gte: monthStartUtc, lte: monthEndUtc },
+          startAt: { gte: previousStartUtc, lte: previousEndUtc },
         },
-        include: {
-          guests: true,
-        },
-      }),
-      this.prisma.customer.count(),
-      this.prisma.kioskDevice.count({
-        where: { status: 'ACTIVE' },
-      }),
-      this.prisma.appointmentGuestService.groupBy({
-        by: ['serviceNameSnapshot'],
-        _count: {
-          serviceNameSnapshot: true,
-        },
-        orderBy: {
-          _count: {
-            serviceNameSnapshot: 'desc',
+        select: {
+          id: true,
+          startAt: true,
+          status: true,
+          guests: {
+            select: { totalPrice: true },
           },
         },
-        take: 5,
       }),
     ]);
 
-    let todayPending = 0;
-    let todayConfirmed = 0;
-    let todayCheckedIn = 0;
-    let todayCompleted = 0;
-    let todayCancelled = 0;
-    let todayEstimatedRevenue = 0;
-    let todayCompletedRevenue = 0;
-    let todayCheckInsCount = 0;
+    const currentDailyRevenueMap = new Map<string, number>();
+    const previousDailyRevenueMap = new Map<string, number>();
+    const currentDayKeys: Array<{
+      date: string;
+      label: string;
+      axisLabel: string;
+    }> = [];
+    const previousDayKeys: string[] = [];
 
-    for (const appt of todayAppointments) {
+    // Anchor at local noon before stepping calendar days so DST shifts never skip/repeat a day.
+    const currentNoonAnchor = set(currentStartZoned, {
+      hours: 12,
+      minutes: 0,
+      seconds: 0,
+      milliseconds: 0,
+    });
+    const previousNoonAnchor = set(previousStartZoned, {
+      hours: 12,
+      minutes: 0,
+      seconds: 0,
+      milliseconds: 0,
+    });
+
+    for (let i = 0; i < days; i++) {
+      const currDay = addDays(currentNoonAnchor, i);
+      const currKey = format(currDay, 'yyyy-MM-dd');
+      currentDailyRevenueMap.set(currKey, 0);
+      currentDayKeys.push({
+        date: currKey,
+        label: format(currDay, 'MMM d, yyyy'),
+        axisLabel: format(currDay, 'MM/dd'),
+      });
+
+      const prevDay = addDays(previousNoonAnchor, i);
+      const prevKey = format(prevDay, 'yyyy-MM-dd');
+      previousDailyRevenueMap.set(prevKey, 0);
+      previousDayKeys.push(prevKey);
+    }
+
+    let currentRevenue = 0;
+    let currentCompleted = 0;
+    const categoryTotals = new Map<
+      string,
+      { key: string; label: string; count: number; revenue: number }
+    >();
+
+    for (const appt of currentAppointments) {
+      const isCancelledOrNoShow =
+        appt.status === 'CANCELLED' || appt.status === 'NO_SHOW';
+      if (appt.status === 'COMPLETED') {
+        currentCompleted += 1;
+      }
+
+      if (isCancelledOrNoShow) {
+        continue;
+      }
+
       const apptTotal = appt.guests.reduce(
         (sum, g) => sum + Number(g.totalPrice || 0),
         0,
       );
+      currentRevenue += apptTotal;
 
-      if (appt.checkedInAt || appt.status === 'CHECKED_IN') {
-        todayCheckInsCount++;
+      const dayKey = formatInTimeZone(appt.startAt, timezone, 'yyyy-MM-dd');
+      if (currentDailyRevenueMap.has(dayKey)) {
+        currentDailyRevenueMap.set(
+          dayKey,
+          (currentDailyRevenueMap.get(dayKey) || 0) + apptTotal,
+        );
       }
 
-      if (appt.status === 'PENDING') todayPending++;
-      else if (appt.status === 'CONFIRMED') todayConfirmed++;
-      else if (appt.status === 'CHECKED_IN') todayCheckedIn++;
-      else if (appt.status === 'COMPLETED') {
-        todayCompleted++;
-        todayCompletedRevenue += apptTotal;
-      } else if (appt.status === 'CANCELLED' || appt.status === 'NO_SHOW') {
-        todayCancelled++;
-      }
-
-      if (appt.status !== 'CANCELLED' && appt.status !== 'NO_SHOW') {
-        todayEstimatedRevenue += apptTotal;
+      for (const guest of appt.guests) {
+        for (const svc of guest.services || []) {
+          const svcRel = (
+            svc as typeof svc & {
+              service?: {
+                category?: { name: string } | null;
+              } | null;
+            }
+          ).service;
+          const snapshotPrefix = svc.serviceNameSnapshot?.includes(' · ')
+            ? svc.serviceNameSnapshot.split(' · ')[0]?.trim()
+            : null;
+          const categoryLabel =
+            svcRel?.category?.name?.trim() || snapshotPrefix || 'Other';
+          const categoryKey = categoryLabel.toLowerCase();
+          const existing = categoryTotals.get(categoryKey);
+          const svcPrice = Number(svc.priceSnapshot || 0);
+          if (existing) {
+            existing.count += 1;
+            existing.revenue += svcPrice;
+          } else {
+            categoryTotals.set(categoryKey, {
+              key: categoryKey,
+              label: categoryLabel,
+              count: 1,
+              revenue: svcPrice,
+            });
+          }
+        }
       }
     }
 
-    let monthCompleted = 0;
-    let monthEstimatedRevenue = 0;
-    for (const appt of monthAppointments) {
+    let previousRevenue = 0;
+    let previousCompleted = 0;
+    for (const appt of previousAppointments) {
+      if (appt.status === 'COMPLETED') {
+        previousCompleted += 1;
+      }
+      if (appt.status === 'CANCELLED' || appt.status === 'NO_SHOW') {
+        continue;
+      }
       const apptTotal = appt.guests.reduce(
         (sum, g) => sum + Number(g.totalPrice || 0),
         0,
       );
-      if (appt.status === 'COMPLETED') monthCompleted++;
-      if (appt.status !== 'CANCELLED' && appt.status !== 'NO_SHOW') {
-        monthEstimatedRevenue += apptTotal;
+      previousRevenue += apptTotal;
+
+      const dayKey = formatInTimeZone(appt.startAt, timezone, 'yyyy-MM-dd');
+      if (previousDailyRevenueMap.has(dayKey)) {
+        previousDailyRevenueMap.set(
+          dayKey,
+          (previousDailyRevenueMap.get(dayKey) || 0) + apptTotal,
+        );
       }
     }
 
-    // Recent appointments: if today has appointments show them, otherwise show latest overall
-    const recentAppointmentsRaw =
-      todayAppointments.length > 0
-        ? todayAppointments.slice(0, 8)
-        : await this.prisma.appointment.findMany({
-            take: 6,
-            include: {
-              guests: {
-                include: {
-                  services: true,
-                },
-                orderBy: { guestIndex: 'asc' },
-              },
-            },
-            orderBy: [{ startAt: 'desc' }, { createdAt: 'desc' }],
-          });
+    const currentAppointmentsCount = currentAppointments.length;
+    const previousAppointmentsCount = previousAppointments.length;
+    const currentCompletionRate =
+      currentAppointmentsCount > 0
+        ? Number(
+            ((currentCompleted / currentAppointmentsCount) * 100).toFixed(1),
+          )
+        : 0;
+    const previousCompletionRate =
+      previousAppointmentsCount > 0
+        ? Number(
+            ((previousCompleted / previousAppointmentsCount) * 100).toFixed(1),
+          )
+        : 0;
 
-    const recentAppointments = recentAppointmentsRaw.map((appt) => {
-      const allServices = appt.guests.flatMap((g) => g.services);
+    const computePctDelta = (curr: number, prev: number): number | null => {
+      if (prev === 0) return null;
+      return Number((((curr - prev) / prev) * 100).toFixed(1));
+    };
+
+    const dailyRevenue = currentDayKeys.map((entry, idx) => ({
+      date: entry.date,
+      label: entry.label,
+      axisLabel: entry.axisLabel,
+      current: Number((currentDailyRevenueMap.get(entry.date) || 0).toFixed(2)),
+      previous: Number(
+        (previousDailyRevenueMap.get(previousDayKeys[idx]) || 0).toFixed(2),
+      ),
+    }));
+
+    const categoryBreakdown = Array.from(categoryTotals.values())
+      .map((item) => ({
+        ...item,
+        revenue: Number(item.revenue.toFixed(2)),
+      }))
+      .sort((a, b) => b.count - a.count || b.revenue - a.revenue);
+
+    const recentAppointments = currentAppointments.slice(0, 10).map((appt) => {
+      const guests = appt.guests.map((g, gIdx) => {
+        const guestDuration = this.computeGuestDurationBreakdown(g);
+        const guestRow = g as typeof g & { id?: string; guestIndex?: number };
+        const services = g.services.map((s, sIdx) => {
+          const sRow = s as typeof s & {
+            id?: string;
+            serviceId?: string | null;
+            orderIndex?: number;
+            durationSnapshot?: number | null;
+            service?: {
+              id?: string;
+              name?: string;
+              variantName?: string | null;
+              category?: { name: string } | null;
+            } | null;
+          };
+          const rel = sRow.service;
+          const variantName = rel?.variantName ?? null;
+          const categoryName = rel?.category?.name ?? null;
+          const serviceName = rel?.name ?? s.serviceNameSnapshot;
+          const formattedName = this.formatServiceDisplayName(
+            s.serviceNameSnapshot,
+            variantName,
+            categoryName,
+          );
+          return {
+            id: sRow.id ?? `${appt.id}-g${gIdx}-s${sIdx}`,
+            serviceId: sRow.serviceId ?? rel?.id ?? null,
+            orderIndex: sRow.orderIndex ?? sIdx,
+            serviceNameSnapshot: formattedName,
+            serviceName,
+            variantName,
+            categoryName,
+            priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
+            durationSnapshot: sRow.durationSnapshot || 0,
+          };
+        });
+        return {
+          id: guestRow.id ?? `${appt.id}-g${gIdx}`,
+          guestIndex: guestRow.guestIndex ?? gIdx + 1,
+          totalDuration: guestDuration.totalDuration,
+          serviceDuration: guestDuration.serviceDuration,
+          bufferMinutes: guestDuration.bufferMinutes,
+          totalPrice: Number(g.totalPrice || 0).toFixed(2),
+          services,
+        };
+      });
+
+      const allServices = guests.flatMap((g) => g.services);
       const serviceSummary =
         allServices.length > 0
           ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
@@ -1186,54 +1458,85 @@ export class AppointmentsService {
         (sum, g) => sum + Number(g.totalPrice || 0),
         0,
       );
+      const apptDuration = this.computeAppointmentDurationBreakdown(
+        appt.guests,
+      );
+      const apptWithCustomer = appt as typeof appt & {
+        customer?: { email?: string | null } | null;
+        createdAt?: Date | null;
+        notes?: string | null;
+      };
 
       return {
         id: appt.id,
         customerName: appt.customerName,
         customerPhone: appt.customerPhone,
+        customerEmail: apptWithCustomer.customer?.email || null,
         startAt: appt.startAt.toISOString(),
         endAt: appt.endAt.toISOString(),
+        createdAt:
+          apptWithCustomer.createdAt instanceof Date
+            ? apptWithCustomer.createdAt.toISOString()
+            : undefined,
         status: appt.status,
         partySize: appt.partySize || 1,
+        notes: apptWithCustomer.notes ?? null,
         serviceSummary,
+        serviceNameSnapshot: serviceSummary,
         totalPrice: totalPrice.toFixed(2),
+        priceSnapshot: totalPrice > 0 ? totalPrice.toFixed(2) : '0.00',
+        durationSnapshot: apptDuration.totalDuration,
+        serviceDuration: apptDuration.serviceDuration,
+        bufferMinutes: apptDuration.bufferMinutes,
         source: appt.source,
+        guests,
       };
     });
 
-    const topServices = popularServices.map((s) => ({
-      name: s.serviceNameSnapshot,
-      count: s._count.serviceNameSnapshot,
-    }));
-
     return {
-      today: {
-        date: toZonedTime(nowUtc, timezone).toISOString().split('T')[0],
-        totalAppointments: todayAppointments.length,
-        pendingCount: todayPending,
-        confirmedCount: todayConfirmed,
-        checkedInCount: todayCheckedIn,
-        totalCheckIns: todayCheckInsCount,
-        completedCount: todayCompleted,
-        cancelledCount: todayCancelled,
-        estimatedRevenue: Number(todayEstimatedRevenue.toFixed(2)),
-        completedRevenue: Number(todayCompletedRevenue.toFixed(2)),
+      range,
+      days,
+      startDate: format(currentNoonAnchor, 'yyyy-MM-dd'),
+      endDate: format(addDays(currentNoonAnchor, days - 1), 'yyyy-MM-dd'),
+      previousStartDate: format(previousNoonAnchor, 'yyyy-MM-dd'),
+      previousEndDate: format(
+        addDays(previousNoonAnchor, days - 1),
+        'yyyy-MM-dd',
+      ),
+      timezone,
+      metrics: {
+        revenue: {
+          value: Number(currentRevenue.toFixed(2)),
+          previousValue: Number(previousRevenue.toFixed(2)),
+          changePercent: computePctDelta(currentRevenue, previousRevenue),
+        },
+        appointments: {
+          value: currentAppointmentsCount,
+          previousValue: previousAppointmentsCount,
+          changePercent: computePctDelta(
+            currentAppointmentsCount,
+            previousAppointmentsCount,
+          ),
+        },
+        completed: {
+          value: currentCompleted,
+          previousValue: previousCompleted,
+          changePercent: computePctDelta(currentCompleted, previousCompleted),
+        },
+        completionRate: {
+          value: currentCompletionRate,
+          previousValue: previousCompletionRate,
+          changePercent:
+            previousAppointmentsCount === 0
+              ? null
+              : Number(
+                  (currentCompletionRate - previousCompletionRate).toFixed(1),
+                ),
+        },
       },
-      month: {
-        totalAppointments: monthAppointments.length,
-        completedCount: monthCompleted,
-        estimatedRevenue: Number(monthEstimatedRevenue.toFixed(2)),
-      },
-      totalCustomers,
-      activeKiosksCount,
-      salonStatus: {
-        isOpenToday,
-        todayHours,
-        timezone,
-      },
+      dailyRevenue,
+      categoryBreakdown,
       recentAppointments,
-      isShowingTodayOnly: todayAppointments.length > 0,
-      topServices,
     };
   }
 
@@ -1321,7 +1624,26 @@ export class AppointmentsService {
             some: {
               services: {
                 some: {
-                  serviceNameSnapshot: { contains: term, mode: 'insensitive' },
+                  OR: [
+                    {
+                      serviceNameSnapshot: {
+                        contains: term,
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      service: {
+                        variantName: { contains: term, mode: 'insensitive' },
+                      },
+                    },
+                    {
+                      service: {
+                        category: {
+                          name: { contains: term, mode: 'insensitive' },
+                        },
+                      },
+                    },
+                  ],
                 },
               },
             },
@@ -1400,7 +1722,17 @@ export class AppointmentsService {
           },
           guests: {
             include: {
-              services: true,
+              services: {
+                include: {
+                  service: {
+                    select: {
+                      name: true,
+                      variantName: true,
+                      category: { select: { name: true } },
+                    },
+                  },
+                },
+              },
             },
             orderBy: { guestIndex: 'asc' },
           },
@@ -1429,7 +1761,23 @@ export class AppointmentsService {
       const allServices = appt.guests.flatMap((g) => g.services);
       const serviceNameSnapshot =
         allServices.length > 0
-          ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+          ? allServices
+              .map((s) => {
+                const rel = (
+                  s as typeof s & {
+                    service?: {
+                      variantName?: string | null;
+                      category?: { name: string } | null;
+                    } | null;
+                  }
+                ).service;
+                return this.formatServiceDisplayName(
+                  s.serviceNameSnapshot,
+                  rel?.variantName,
+                  rel?.category?.name,
+                );
+              })
+              .join(', ')
           : 'Service';
       const totalPrice = appt.guests.reduce(
         (acc, g) => acc + Number(g.totalPrice || 0),
@@ -1516,6 +1864,9 @@ export class AppointmentsService {
         id: { in: dto.serviceIds },
         isActive: true,
       },
+      include: {
+        category: { select: { name: true } },
+      },
     });
 
     if (services.length !== dto.serviceIds.length) {
@@ -1577,7 +1928,11 @@ export class AppointmentsService {
           appointmentGuestId: primaryGuestId,
           serviceId: s.id,
           orderIndex: idx + 1,
-          serviceNameSnapshot: s.name,
+          serviceNameSnapshot: this.formatServiceDisplayName(
+            s.name,
+            s.variantName,
+            s.category?.name,
+          ),
           priceSnapshot: s.price,
           durationSnapshot: s.durationMinutes || 30,
         })),
@@ -1596,37 +1951,72 @@ export class AppointmentsService {
         include: {
           services: {
             orderBy: { orderIndex: 'asc' },
+            include: {
+              service: {
+                select: {
+                  id: true,
+                  name: true,
+                  variantName: true,
+                  category: { select: { name: true } },
+                },
+              },
+            },
           },
         },
         orderBy: { guestIndex: 'asc' },
       });
 
-      const allServices = updatedGuests.flatMap((g) => g.services);
+      const mappedGuests = updatedGuests.map((g) => {
+        const guestDuration = this.computeGuestDurationBreakdown(g);
+        return {
+          id: g.id,
+          guestIndex: g.guestIndex,
+          totalDuration: g.totalDuration,
+          serviceDuration: guestDuration.serviceDuration,
+          bufferMinutes: guestDuration.bufferMinutes,
+          totalPrice: Number(g.totalPrice || 0).toFixed(2),
+          services: g.services.map((s) => {
+            const variantName = s.service?.variantName ?? null;
+            const categoryName = s.service?.category?.name ?? null;
+            const serviceName = s.service?.name ?? s.serviceNameSnapshot;
+            const formattedName = this.formatServiceDisplayName(
+              s.serviceNameSnapshot,
+              variantName,
+              categoryName,
+            );
+            return {
+              id: s.id,
+              serviceId: s.serviceId ?? null,
+              orderIndex: s.orderIndex,
+              serviceNameSnapshot: formattedName,
+              serviceName,
+              variantName,
+              categoryName,
+              priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
+              durationSnapshot: s.durationSnapshot,
+            };
+          }),
+        };
+      });
+
+      const allServices = mappedGuests.flatMap((g) => g.services);
       const serviceNameSnapshot =
         allServices.length > 0
           ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
           : 'Service';
+      const apptDuration =
+        this.computeAppointmentDurationBreakdown(updatedGuests);
 
       return {
         id: appt.id,
         serviceNameSnapshot,
         totalPrice: totalPrice.toFixed(2),
-        totalDuration,
+        totalDuration: apptDuration.totalDuration,
+        serviceDuration: apptDuration.serviceDuration,
+        bufferMinutes: apptDuration.bufferMinutes,
         startAt: appt.startAt.toISOString(),
         endAt: newEndAt.toISOString(),
-        guests: updatedGuests.map((g) => ({
-          id: g.id,
-          guestIndex: g.guestIndex,
-          totalDuration: g.totalDuration,
-          totalPrice: Number(g.totalPrice || 0).toFixed(2),
-          services: g.services.map((s) => ({
-            id: s.id,
-            orderIndex: s.orderIndex,
-            serviceNameSnapshot: s.serviceNameSnapshot,
-            priceSnapshot: Number(s.priceSnapshot || 0).toFixed(2),
-            durationSnapshot: s.durationSnapshot,
-          })),
-        })),
+        guests: mappedGuests,
       };
     });
   }
@@ -1655,6 +2045,8 @@ export class AppointmentsService {
     let orderedServices: {
       id: string;
       name: string;
+      variantName?: string | null;
+      category?: { name: string } | null;
       price: Prisma.Decimal;
       durationMinutes: number | null;
     }[] = [];
@@ -1662,6 +2054,7 @@ export class AppointmentsService {
     if (dto.serviceIds && dto.serviceIds.length > 0) {
       const services = await this.prisma.service.findMany({
         where: { id: { in: dto.serviceIds }, isActive: true },
+        include: { category: { select: { name: true } } },
       });
       orderedServices = dto.serviceIds
         .map((id) => services.find((s) => s.id === id))
@@ -1739,7 +2132,11 @@ export class AppointmentsService {
                     create: orderedServices.map((s, idx) => ({
                       serviceId: s.id,
                       orderIndex: idx + 1,
-                      serviceNameSnapshot: s.name,
+                      serviceNameSnapshot: this.formatServiceDisplayName(
+                        s.name,
+                        s.variantName,
+                        s.category?.name,
+                      ),
                       priceSnapshot: s.price,
                       durationSnapshot: s.durationMinutes || 30,
                     })),
@@ -1853,6 +2250,8 @@ export class AppointmentsService {
     let orderedServices: {
       id: string;
       name: string;
+      variantName?: string | null;
+      category?: { name: string } | null;
       price: Prisma.Decimal;
       durationMinutes: number | null;
     }[] = [];
@@ -1860,6 +2259,7 @@ export class AppointmentsService {
     if (dto.serviceIds && dto.serviceIds.length > 0) {
       const services = await this.prisma.service.findMany({
         where: { id: { in: dto.serviceIds }, isActive: true },
+        include: { category: { select: { name: true } } },
       });
       orderedServices = dto.serviceIds
         .map((id) => services.find((s) => s.id === id))
@@ -1922,7 +2322,11 @@ export class AppointmentsService {
                     create: orderedServices.map((s, idx) => ({
                       serviceId: s.id,
                       orderIndex: idx + 1,
-                      serviceNameSnapshot: s.name,
+                      serviceNameSnapshot: this.formatServiceDisplayName(
+                        s.name,
+                        s.variantName,
+                        s.category?.name,
+                      ),
                       priceSnapshot: s.price,
                       durationSnapshot: s.durationMinutes || 30,
                     })),
@@ -2008,7 +2412,17 @@ export class AppointmentsService {
     },
     guests: {
       include: {
-        services: true,
+        services: {
+          include: {
+            service: {
+              select: {
+                name: true,
+                variantName: true,
+                category: { select: { name: true } },
+              },
+            },
+          },
+        },
       },
       orderBy: { guestIndex: 'asc' as const },
     },
@@ -2034,13 +2448,28 @@ export class AppointmentsService {
     } | null;
     guests: {
       totalPrice: unknown;
-      services: { serviceNameSnapshot: string }[];
+      services: {
+        serviceNameSnapshot: string;
+        service?: {
+          name?: string;
+          variantName?: string | null;
+          category?: { name: string } | null;
+        } | null;
+      }[];
     }[];
   }) {
     const allServices = appt.guests.flatMap((g) => g.services);
     const serviceNameSnapshot =
       allServices.length > 0
-        ? allServices.map((s) => s.serviceNameSnapshot).join(', ')
+        ? allServices
+            .map((s) =>
+              this.formatServiceDisplayName(
+                s.serviceNameSnapshot,
+                s.service?.variantName,
+                s.service?.category?.name,
+              ),
+            )
+            .join(', ')
         : 'Service';
     const totalPrice = appt.guests.reduce(
       (acc, g) => acc + Number(g.totalPrice || 0),

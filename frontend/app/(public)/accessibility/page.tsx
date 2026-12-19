@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description:
     "Accessibility Statement for VIP Nails & Spa in Metropolis, NY. Learn about our ongoing efforts to improve digital accessibility for all guests.",
   alternates: {
-    canonical: "https://example.com/accessibility",
+    canonical: "/accessibility",
   },
 };
 
@@ -23,10 +23,10 @@ export default function AccessibilityPage() {
   const lastUpdated = "October 21, 2026";
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+    <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6 py-16 md:py-24">
       {/* Header */}
       <div className="mb-12 md:mb-16 border-b border-default pb-8">
-        <div className="inline-flex items-center gap-2 text-accent text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
+        <div className="inline-flex items-center gap-2 text-accent-hover text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
           <Eye size={16} />
           <span>Digital Inclusion</span>
         </div>
@@ -139,7 +139,7 @@ export default function AccessibilityPage() {
 
         {/* Section 5: Feedback & Contact Information */}
         <section className="space-y-4 border-t border-default pt-8">
-          <div className="flex items-center gap-2 text-accent font-semibold text-xs sm:text-sm uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-accent-hover font-semibold text-xs sm:text-sm uppercase tracking-wider">
             <HelpCircle size={16} />
             <span>We Welcome Your Feedback</span>
           </div>
@@ -192,21 +192,21 @@ export default function AccessibilityPage() {
         <section className="pt-4 flex flex-wrap items-center gap-4 text-sm">
           <Link
             href="/privacy"
-            className="text-accent hover:underline inline-flex items-center gap-1 font-medium"
+            className="text-accent-hover hover:underline inline-flex items-center gap-1 font-medium"
           >
             <span>View Privacy Policy</span>
           </Link>
           <span className="text-muted/40">•</span>
           <Link
             href="/contact"
-            className="text-accent hover:underline inline-flex items-center gap-1 font-medium"
+            className="text-accent-hover hover:underline inline-flex items-center gap-1 font-medium"
           >
             <span>Contact Salon</span>
           </Link>
           <span className="text-muted/40">•</span>
           <Link
             href="/book"
-            className="text-accent hover:underline inline-flex items-center gap-1 font-medium"
+            className="text-accent-hover hover:underline inline-flex items-center gap-1 font-medium"
           >
             <span>Book Appointment</span>
           </Link>

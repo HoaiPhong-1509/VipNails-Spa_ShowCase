@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { ConfirmModal } from "../../ui/ConfirmModal";
 import { Alert } from "../../ui/Alert";
+import { Textarea } from "../../ui/Textarea";
 import { notificationOpsApi } from "../../../lib/notifications/ops-api";
 import {
   ACK_REASON_MAX_LENGTH,
@@ -178,7 +179,7 @@ function AcknowledgeAmbiguousModalInner({
                   {validation.length}/{ACK_REASON_MAX_LENGTH}
                 </span>
               </div>
-              <textarea
+              <Textarea
                 id="ack-ambiguous-reason"
                 rows={3}
                 value={reason}
@@ -189,7 +190,6 @@ function AcknowledgeAmbiguousModalInner({
                 }}
                 onBlur={() => setTouched(true)}
                 placeholder="Describe verification steps or why this delivery is safe to mark reviewed (5-300 characters)..."
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-500"
               />
               {touched && validation.error ? (
                 <p className="text-[11px] font-medium text-rose-600">

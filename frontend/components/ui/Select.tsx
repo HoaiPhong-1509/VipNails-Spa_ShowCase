@@ -103,13 +103,98 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       (placeholder ? undefined : parsedOptions[0]);
 
     const [isOpen, setIsOpen] = React.useState(false);
+    const [desktopMenuStyle, setDesktopMenuStyle] = React.useState<{
+      top?: number;
+      bottom?: number;
+      left?: number;
+      right?: number;
+      width?: number;
+      minWidth?: number;
+      maxHeight: number;
+    } | null>(null);
     const containerRef = React.useRef<HTMLDivElement>(null);
+    const triggerRef = React.useRef<HTMLButtonElement | null>(null);
+    const desktopMenuRef = React.useRef<HTMLDivElement>(null);
     const sheetRef = React.useRef<HTMLDivElement>(null);
     const isMounted = React.useSyncExternalStore(
       () => () => {},
       () => true,
       () => false,
     );
+
+    const setTriggerRef = React.useCallback(
+      (node: HTMLButtonElement | null) => {
+        triggerRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref],
+    );
+
+    const hasCustomMenuWidth =
+      menuClassName?.includes("min-w-") || menuClassName?.includes("w-");
+
+    const computeDesktopMenuStyle = React.useCallback(() => {
+      if (typeof window === "undefined" || !triggerRef.current) return null;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const gap = 6;
+      const margin = 12;
+      const maxPanelHeight = 256;
+
+      const spaceBelow = Math.max(0, vh - rect.bottom - gap - margin);
+      const spaceAbove = Math.max(0, rect.top - gap - margin);
+
+      let placeTop = dropdownPosition === "top";
+      if (dropdownPosition === "bottom" && spaceBelow < 180 && spaceAbove > spaceBelow) {
+        placeTop = true;
+      } else if (dropdownPosition === "top" && spaceAbove < 140 && spaceBelow > spaceAbove) {
+        placeTop = false;
+      }
+
+      const maxHeight = Math.max(
+        120,
+        Math.min(maxPanelHeight, Math.floor(placeTop ? spaceAbove : spaceBelow)),
+      );
+
+      const minWidth = hasCustomMenuWidth
+        ? Math.max(rect.width, 90)
+        : Math.max(rect.width, 160);
+
+      const basePos: {
+        top?: number;
+        bottom?: number;
+        left?: number;
+        right?: number;
+        width?: number;
+        minWidth?: number;
+        maxHeight: number;
+      } = placeTop
+        ? { bottom: Math.round(vh - rect.top + gap), maxHeight }
+        : { top: Math.round(rect.bottom + gap), maxHeight };
+
+      if (hasCustomMenuWidth) {
+        basePos.minWidth = Math.round(minWidth);
+      } else {
+        basePos.width = Math.round(minWidth);
+      }
+
+      if (dropdownAlign === "right") {
+        basePos.right = Math.max(margin, Math.round(vw - rect.right));
+      } else {
+        const clampedLeft = Math.min(
+          Math.max(margin, rect.left),
+          Math.max(margin, vw - minWidth - margin),
+        );
+        basePos.left = Math.round(clampedLeft);
+      }
+
+      return basePos;
+    }, [dropdownAlign, dropdownPosition, hasCustomMenuWidth]);
 
     // Close on click outside (for desktop dropdown and mobile sheet)
     React.useEffect(() => {
@@ -118,6 +203,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
         if (
           containerRef.current &&
           !containerRef.current.contains(target) &&
+          (!desktopMenuRef.current || !desktopMenuRef.current.contains(target)) &&
           (!sheetRef.current || !sheetRef.current.contains(target))
         ) {
           setIsOpen(false);
@@ -130,6 +216,21 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
         document.removeEventListener("mousedown", handleClickOutside);
       };
     }, [isOpen]);
+
+    // Reposition portaled desktop dropdown on resize or ancestor scroll
+    React.useEffect(() => {
+      if (!isOpen) return;
+      const updatePosition = () => {
+        const next = computeDesktopMenuStyle();
+        if (next) setDesktopMenuStyle(next);
+      };
+      window.addEventListener("resize", updatePosition);
+      window.addEventListener("scroll", updatePosition, { capture: true, passive: true });
+      return () => {
+        window.removeEventListener("resize", updatePosition);
+        window.removeEventListener("scroll", updatePosition, { capture: true });
+      };
+    }, [isOpen, computeDesktopMenuStyle]);
 
     // Close on escape key
     React.useEffect(() => {
@@ -230,11 +331,19 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       });
     };
 
+    const displayLabel = label
+      ? required && !label.trim().endsWith("*")
+        ? `${label} *`
+        : label
+      : undefined;
+
     const hasCustomBg = className.includes("bg-");
-    const bgClass = hasCustomBg ? "" : "bg-slate-50 hover:bg-white";
+    const bgClass = hasCustomBg ? "" : "bg-white";
 
     const hasCustomBorder = className.includes("border");
-    const borderClass = hasCustomBorder ? "" : "border border-slate-200/80 hover:border-slate-300";
+    const borderClass = hasCustomBorder
+      ? ""
+      : "border border-border-strong hover:border-foreground";
 
     const hasCustomRounded = className.includes("rounded-");
     const roundedClass = hasCustomRounded ? "" : "rounded-lg";
@@ -244,35 +353,36 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       className.includes("p-") ||
       className.includes("px-") ||
       className.includes("pl-");
-    const paddingClass = hasCustomPadding
-      ? ""
-      : "px-3 py-2 text-xs sm:text-sm";
+    const paddingClass = hasCustomPadding ? "" : "px-3 text-sm leading-normal";
+
+    const hasCustomHeight =
+      /\b(?:min-h-|h-)/.test(className) || hasCustomPadding;
+    const heightClass = hasCustomHeight ? "" : "min-h-10";
 
     const hasCustomText = className.includes("text-");
-    const textClass = hasCustomText ? "" : "text-slate-700 hover:text-slate-900 font-medium";
+    const textClass = hasCustomText ? "" : "text-foreground font-normal";
 
     const hasCustomShadow = className.includes("shadow-");
-    const shadowClass = hasCustomShadow ? "" : "shadow-2xs";
+    const shadowClass = hasCustomShadow ? "" : "";
 
     const openClass = isOpen
       ? hasCustomBg
-        ? "ring-2 ring-blue-500/20 border-blue-500 text-slate-900"
-        : "ring-2 ring-blue-500/20 border-blue-500 bg-white text-slate-900"
+        ? "border-foreground text-foreground"
+        : "border-foreground bg-white text-foreground"
       : "";
 
     const errorClass = error
-      ? "border-rose-400 bg-rose-50/50 text-rose-900 ring-2 ring-rose-400/20"
+      ? "border-error bg-rose-50/50 text-rose-900"
       : "";
 
     return (
-      <div className={`flex flex-col gap-1.5 ${containerClassName || "w-full"}`} ref={containerRef}>
-        {label && (
+      <div className={`flex flex-col ${containerClassName || "w-full"}`} ref={containerRef}>
+        {displayLabel && (
           <label
             htmlFor={selectId}
-            className="text-xs font-semibold text-slate-700 select-none flex items-center justify-between"
+            className="mb-2 text-sm font-medium leading-normal text-foreground select-none block"
           >
-            <span>{label}</span>
-            {required && <span className="text-rose-500 font-bold ml-1">*</span>}
+            {displayLabel}
           </label>
         )}
 
@@ -290,12 +400,20 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           <button
             type="button"
             id={selectId}
-            ref={ref}
+            ref={setTriggerRef}
             disabled={disabled}
             aria-haspopup="listbox"
             aria-expanded={isOpen}
-            onClick={() => !disabled && setIsOpen((prev) => !prev)}
-            className={`group w-full flex items-center justify-between text-left ${roundedClass} ${borderClass} ${bgClass} ${paddingClass} ${textClass} focus:outline-none ${shadowClass} transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-slate-100 disabled:border-slate-200 ${openClass} ${errorClass} ${className}`}
+            onClick={() => {
+              if (disabled) return;
+              if (!isOpen) {
+                setDesktopMenuStyle(computeDesktopMenuStyle());
+                setIsOpen(true);
+              } else {
+                setIsOpen(false);
+              }
+            }}
+            className={`group w-full flex items-center justify-between text-left ${heightClass} ${roundedClass} ${borderClass} ${bgClass} ${paddingClass} ${textClass} focus:outline-none ${shadowClass} transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:bg-slate-100 disabled:border-slate-200 ${openClass} ${errorClass} ${className}`}
           >
             <div className="flex items-center gap-2 min-w-0 flex-1 mr-1.5">
               {Icon && (
@@ -318,24 +436,19 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
             />
           </button>
 
-          {/* Desktop Dropdown: Rendered locally relative to trigger */}
-          {isOpen && (
+          {/* Desktop Dropdown: Portaled to document.body so modal overflow containers cannot clip options */}
+          {isOpen && isMounted && desktopMenuStyle && typeof document !== "undefined" && createPortal(
             <div
+              ref={desktopMenuRef}
               role="listbox"
-              className={`hidden md:flex absolute z-[60] ${
-                dropdownPosition === "top"
-                  ? `bottom-full ${dropdownAlign === "right" ? "right-0 left-auto" : "left-0"} mb-1.5 slide-in-from-bottom-2`
-                  : `top-full ${dropdownAlign === "right" ? "right-0 left-auto" : "left-0"} mt-1.5 slide-in-from-top-2`
-              } ${
-                menuClassName?.includes("min-w-") || menuClassName?.includes("w-")
-                  ? ""
-                  : "w-full min-w-[160px]"
-              } bg-white rounded-xl shadow-lg shadow-slate-900/10 border border-slate-200/90 animate-in fade-in duration-150 zoom-in-95 max-h-64 flex-col p-1 ${menuClassName}`}
+              style={desktopMenuStyle}
+              className={`hidden md:flex fixed z-[110] bg-white rounded-xl shadow-lg shadow-slate-900/10 border border-slate-200/90 animate-in fade-in duration-150 overflow-hidden flex-col p-1 ${menuClassName}`}
             >
-              <div className="overflow-y-auto max-h-56 space-y-0.5 flex-grow thin-scrollbar pr-0.5">
+              <div className="overflow-y-auto min-h-0 space-y-0.5 flex-1 thin-scrollbar pr-0.5">
                 {renderOptions(false)}
               </div>
-            </div>
+            </div>,
+            document.body
           )}
 
           {/* Mobile Bottom Sheet: Portaled to document.body to avoid parent modal clipping/containing block */}
@@ -382,7 +495,7 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
           )}
         </div>
 
-        {error && <span className="text-xs font-medium text-rose-500 mt-0.5">{error}</span>}
+        {error && <span className="mt-2 text-xs leading-normal text-error">{error}</span>}
       </div>
     );
   }

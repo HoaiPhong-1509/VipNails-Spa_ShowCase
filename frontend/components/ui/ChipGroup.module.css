@@ -1,0 +1,79 @@
+@layer components {
+  /*
+   * Unified filter chips: borderless neutral pill when idle (#F3F4F6 / #4B5563),
+   * solid black (#111111) with white text/check when active.
+   * Scoped in the adapter layer so vendored UIArc source remains unmodified.
+   */
+  .root button[data-chip] {
+    color: var(--arc-gray-600);
+  }
+
+  .root button[data-chip] > span[data-selected] > span:first-child {
+    border: 0;
+    border-color: transparent;
+    background: var(--arc-gray-50);
+  }
+
+  .root button[data-chip][aria-pressed="true"] {
+    color: var(--arc-white);
+    font-weight: 600;
+  }
+
+  .root button[data-chip][aria-pressed="true"] > span[data-selected] > span:first-child {
+    border: 0;
+    border-color: transparent;
+    background: var(--arc-black);
+  }
+
+  .root button[data-chip] > span[data-selected] > span:nth-child(2) {
+    color: var(--arc-white);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .root button[data-chip]:hover {
+      color: var(--arc-black);
+    }
+
+    .root button[data-chip]:hover > span[data-selected] > span:first-child {
+      border: 0;
+      border-color: transparent;
+      background: var(--arc-gray-200);
+    }
+
+    .root button[data-chip][aria-pressed="true"]:hover {
+      color: var(--arc-white);
+    }
+
+    .root button[data-chip][aria-pressed="true"]:hover > span[data-selected] > span:first-child {
+      border: 0;
+      border-color: transparent;
+      background: var(--arc-black-hover);
+    }
+  }
+
+  /* Mobile: keep filter chips in one horizontally swipeable row without wrapping or expanding the page. */
+  @media (max-width: 639px) {
+    .root {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-block: 4px;
+      margin-block: -4px;
+      margin-inline: -0.875rem;
+      padding-inline: 0.875rem;
+      scroll-padding-inline: 0.875rem;
+    }
+
+    .root::-webkit-scrollbar {
+      display: none;
+    }
+
+    .root :is(button[data-chip], button[data-more]) {
+      flex: 0 0 auto;
+    }
+  }
+}

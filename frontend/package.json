@@ -7,15 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test test/login-errors.test.mjs test/login-pages.test.mjs test/admin-navigation.test.mjs test/customers-page.test.mjs test/monitoring-page.test.mjs test/notification-monitoring.test.mjs test/privacy-page.test.mjs test/accessibility.test.mjs test/terms-and-policies.test.mjs test/canonical-equivalence.test.mjs test/kiosk-policy-modal.test.mjs test/consent-ui.test.mjs test/salon-timezone.test.mjs test/notifications.test.mjs test/operational-realtime.test.mjs test/e2e-lifecycle.test.mjs test/protected-route-auth.test.mjs",
+    "test": "node --experimental-strip-types --test test/login-errors.test.mjs test/login-pages.test.mjs test/admin-navigation.test.mjs test/customers-page.test.mjs test/monitoring-page.test.mjs test/notification-monitoring.test.mjs test/privacy-page.test.mjs test/accessibility.test.mjs test/terms-and-policies.test.mjs test/canonical-equivalence.test.mjs test/kiosk-policy-modal.test.mjs test/consent-ui.test.mjs test/salon-timezone.test.mjs test/notifications.test.mjs test/operational-realtime.test.mjs test/e2e-lifecycle.test.mjs test/protected-route-auth.test.mjs test/booking-contact-widget.test.mjs test/seo-canonical.test.mjs test/design-tokens.test.mjs test/uiarc-integration.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug"
   },
   "dependencies": {
+    "@radix-ui/react-checkbox": "1.4.5",
+    "@radix-ui/react-dialog": "1.3.6",
+    "@radix-ui/react-popover": "1.4.0",
     "date-fns": "4.4.0",
     "date-fns-tz": "3.2.0",
     "lucide-react": "1.44.0",
+    "motion": "15.0.3",
     "next": "16.3.4",
     "react": "19.2.8",
     "react-dom": "19.2.8"

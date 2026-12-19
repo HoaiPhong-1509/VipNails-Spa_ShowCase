@@ -23,6 +23,10 @@ import {
   NotificationItem,
 } from "../../../lib/notifications/types";
 import { useSalonTimezone } from "../SalonTimezoneContext";
+import {
+  getServiceDurationMinutes,
+  groupServicesByCategory,
+} from "../../../lib/admin/appointment-display";
 import { Button } from "../../ui/Button";
 import {
   NotificationCategoryBadge,
@@ -33,19 +37,19 @@ import {
 function getAppointmentStatusStyle(status: string): string {
   switch (status) {
     case "PENDING":
-      return "bg-amber-50 text-amber-700 border-amber-200";
+      return "bg-amber-50 text-amber-700";
     case "CONFIRMED":
-      return "bg-blue-50 text-blue-700 border-blue-200";
+      return "bg-blue-50 text-blue-700";
     case "CHECKED_IN":
-      return "bg-purple-50 text-purple-700 border-purple-200";
+      return "bg-purple-50 text-purple-700";
     case "COMPLETED":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      return "bg-emerald-50 text-emerald-700";
     case "CANCELLED":
-      return "bg-rose-50 text-rose-700 border-rose-200";
+      return "bg-rose-50 text-rose-700";
     case "NO_SHOW":
-      return "bg-slate-100 text-slate-700 border-slate-200";
+      return "bg-slate-100 text-slate-700";
     default:
-      return "bg-slate-50 text-slate-700 border-slate-200";
+      return "bg-slate-100 text-slate-700";
   }
 }
 
@@ -250,7 +254,7 @@ export function NotificationDetailModal({
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${getAppointmentStatusStyle(
+                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${getAppointmentStatusStyle(
                         activeDetail.appointment.status,
                       )}`}
                     >
@@ -267,7 +271,7 @@ export function NotificationDetailModal({
                       ${activeDetail.appointment.totalPrice}
                     </span>
                     <span className="text-xs text-slate-500 ml-1.5">
-                      ({activeDetail.appointment.totalDuration} min)
+                      ({getServiceDurationMinutes(activeDetail.appointment)} min)
                     </span>
                   </div>
                 </div>
@@ -347,22 +351,39 @@ export function NotificationDetailModal({
                       <div key={guest.guestIndex} className="p-3.5 space-y-2">
                         {activeDetail.appointment!.partySize > 1 && (
                           <div className="text-[11px] font-bold text-slate-500">
-                            Guest {guest.guestIndex} ({guest.totalDuration} min • ${guest.totalPrice})
+                            Guest {guest.guestIndex} ({getServiceDurationMinutes(guest)} min • ${guest.totalPrice})
                           </div>
                         )}
-                        <div className="space-y-1.5">
-                          {guest.services.map((svc, idx) => (
+                        <div className="space-y-3">
+                          {groupServicesByCategory(guest.services).map((group, groupIdx) => (
                             <div
-                              key={`${guest.guestIndex}-${idx}`}
-                              className="flex items-center justify-between gap-2 text-xs"
+                              key={`${guest.guestIndex}-cat-${groupIdx}`}
+                              className="space-y-1.5"
                             >
-                              <span className="font-medium text-slate-800">
-                                {svc.serviceName}
-                              </span>
-                              <span className="text-slate-500 shrink-0">
-                                {svc.duration}m •{" "}
-                                <strong className="text-slate-800">${svc.price}</strong>
-                              </span>
+                              {group.categoryName && (
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  {group.categoryName}
+                                </div>
+                              )}
+                              {group.items.map((svc, idx) => (
+                                <div
+                                  key={`${guest.guestIndex}-${groupIdx}-${idx}`}
+                                  className="flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <span className="font-medium text-slate-800 flex flex-wrap items-center gap-1.5">
+                                    <span>{svc.serviceName}</span>
+                                    {svc.variantName && (
+                                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                                        {svc.variantName}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="text-slate-500 shrink-0 tabular-nums">
+                                    {svc.duration}m •{" "}
+                                    <strong className="text-slate-800">${svc.price}</strong>
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           ))}
                         </div>

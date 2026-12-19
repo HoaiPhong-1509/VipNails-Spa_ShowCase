@@ -1,0 +1,123 @@
+/*
+ * UIArc token bridge for VIP Nails & Spa.
+ * ---------------------------------------------------------------------------
+ * Adapted from UIArc's MIT-licensed foundation
+ * (https://uiarc.dev, https://github.com/kuratlielia/uiarc).
+ *
+ * The upstream foundation is intentionally global: it defines theme scales,
+ * dark/accent selectors, element focus rules and `!important` outlines. We do
+ * not import it. Instead this bridge exposes only the internal custom
+ * properties the vendored components read, maps them onto the Direction B
+ * palette (`app/arc-tokens.css`), and scopes them to `.arc-ui` wrappers.
+ *
+ * Rules for this file:
+ *   1. Every declaration lives in `@layer arc-foundation`, below Tailwind.
+ *   2. Selectors are `.arc-ui` only. Nothing leaks into the application.
+ *   3. No raw palette hexes: colour values come from `--arc-*` tokens.
+ *   4. No typography scale overrides (`--text-xs`/`--text-sm`) or fonts: the
+ *      app's Tailwind theme and Inter/Archivo stay authoritative.
+ *   5. `--text-field` is a UIArc field-size token (not Tailwind's `--text-*`
+ *      scale). It still floors at 16px on phones so iOS never zooms fields.
+ */
+
+@layer arc-foundation {
+  .arc-ui {
+    --background: var(--arc-white);
+    --surface: var(--arc-white);
+    --surface-raised: var(--arc-white);
+    --surface-muted: var(--arc-gray-50);
+    --foreground: var(--arc-black);
+    --text-secondary: var(--arc-gray-600);
+    --text-muted: var(--arc-gray-500);
+    --border: var(--arc-gray-200);
+    --border-subtle: var(--arc-gray-200);
+    --border-strong: var(--arc-gray-500);
+
+    --accent: var(--arc-amber-700);
+    --accent-strong: var(--arc-amber-800);
+    --accent-subtle: var(--arc-yellow-tint);
+    --accent-foreground: var(--arc-white);
+
+    --control-on: var(--arc-black);
+    --control-glyph: var(--arc-white);
+    --control-track: var(--arc-gray-200);
+    --control-fill: var(--accent);
+    --control-thumb: var(--arc-white);
+    --control-thumb-shadow: 0 1px 3px color-mix(in oklab, var(--arc-black) 22%, transparent), 0 0 0 1px color-mix(in oklab, var(--arc-black) 10%, transparent);
+
+    --success: var(--arc-green-700);
+    --warning: var(--arc-amber-700);
+    --danger: var(--arc-red-600);
+    --info: var(--arc-gray-600);
+
+    --shadow-resting: 0 1px 2px color-mix(in oklab, var(--arc-black) 4%, transparent);
+    --shadow-raised: 0 8px 24px -6px color-mix(in oklab, var(--arc-black) 14%, transparent), 0 2px 6px -1px color-mix(in oklab, var(--arc-black) 6%, transparent);
+    --shadow-floating: 0 20px 50px -12px color-mix(in oklab, var(--arc-black) 16%, transparent), 0 4px 12px -2px color-mix(in oklab, var(--arc-black) 6%, transparent);
+
+    --font-body: var(--font-sans);
+    --leading-body: 1.5;
+    --leading-display: 1.15;
+    --tracking-body: 0em;
+    --tracking-display: -0.02em;
+    --text-field: 0.875rem;
+    --text-lg: 1.125rem;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+
+    --radius-control: 0.5rem;
+    --radius-panel: 0.75rem;
+    --radius-surface: 0.75rem;
+    --radius-pill: 9999px;
+    --control-height-sm: 2rem;
+    --control-height-md: 2.5rem;
+    --control-height-lg: 2.75rem;
+
+    --duration-instant: 100ms;
+    --duration-fast: 150ms;
+    --duration-standard: 200ms;
+    --duration-considered: 320ms;
+    --duration-spring: 440ms;
+    --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+    --series-1: var(--accent);
+    --series-2: var(--arc-green-700);
+    --series-3: var(--arc-amber-700);
+    --series-4: var(--arc-gray-600);
+
+    --tone-sky: var(--arc-blue-600);
+    --tone-teal: var(--arc-green-700);
+    --tone-amber: var(--arc-amber-700);
+    --tone-rose: var(--arc-red-600);
+    --tone-violet: var(--arc-gray-600);
+    --tone-orchid: var(--arc-gray-600);
+  }
+
+  .arc-ui-ops .arc-ui,
+  .arc-ui.arc-ui-ops {
+    --accent: var(--arc-blue-600);
+    --accent-strong: var(--arc-blue-700);
+    --accent-subtle: var(--arc-blue-50);
+    --accent-foreground: var(--arc-white);
+    --info: var(--arc-blue-600);
+    --series-1: var(--arc-blue-600);
+    --series-2: var(--arc-green-700);
+    --series-3: var(--arc-amber-700);
+    --series-4: var(--arc-red-600);
+  }
+
+  @media (max-width: 640px) {
+    .arc-ui {
+      --text-field: 1rem;
+    }
+  }
+}

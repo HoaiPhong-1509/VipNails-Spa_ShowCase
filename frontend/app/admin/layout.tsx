@@ -1,4 +1,5 @@
 import { Metadata, Viewport } from "next";
+import "./admin-theme.css";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -35,5 +36,5 @@ export default function AdminRootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <div className="arc-ui-ops min-h-screen">{children}</div>;
 }

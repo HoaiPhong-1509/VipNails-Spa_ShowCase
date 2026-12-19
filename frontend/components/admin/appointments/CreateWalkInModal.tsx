@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { fetchApi } from "../../../lib/api-client";
+import { Alert } from "../../ui/Alert";
+import { Button } from "../../ui/Button";
+import { Input } from "../../ui/Input";
 import {
   X,
-  Loader2,
   Phone,
   User,
   Users,
-  AlertCircle,
   FileText,
 } from "lucide-react";
 
@@ -94,21 +95,22 @@ export function CreateWalkInModal({
           <h3 className="font-bold text-sm sm:text-base text-slate-900">
             New Walk-in Check-in
           </h3>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            className="w-8 px-0 text-slate-400 hover:text-slate-700"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
 
         {/* Error message */}
         {error && (
-          <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 text-rose-700 text-xs border border-rose-200 shrink-0">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
-            <span>{error}</span>
+          <div className="shrink-0">
+            <Alert type="error" message={error} />
           </div>
         )}
 
@@ -121,13 +123,12 @@ export function CreateWalkInModal({
                 <span>Customer Name</span>
                 <span className="text-rose-500">*</span>
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 placeholder="e.g. Sarah Jenkins"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg bg-slate-50 border border-slate-200/80 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all font-medium text-slate-900"
               />
             </div>
 
@@ -137,14 +138,13 @@ export function CreateWalkInModal({
                 <span>Phone Number</span>
                 <span className="text-rose-500">*</span>
               </label>
-              <input
+              <Input
                 type="tel"
                 required
                 maxLength={14}
                 placeholder="(555) 234-5678"
                 value={customerPhone}
                 onChange={handlePhoneChange}
-                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg bg-slate-50 border border-slate-200/80 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all font-medium text-slate-900"
               />
             </div>
 
@@ -153,13 +153,12 @@ export function CreateWalkInModal({
                 <Users className="h-3 w-3 text-slate-400" />
                 <span>Party Size</span>
               </label>
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={10}
                 value={partySize}
                 onChange={(e) => setPartySize(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg bg-slate-50 border border-slate-200/80 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all font-medium text-slate-900"
               />
             </div>
 
@@ -168,34 +167,34 @@ export function CreateWalkInModal({
                 <FileText className="h-3 w-3 text-slate-400" />
                 <span>Receptionist Notes (Optional)</span>
               </label>
-              <input
+              <Input
                 type="text"
                 placeholder="e.g. VIP client, preferred technician request"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-2 text-xs sm:text-sm rounded-lg bg-slate-50 border border-slate-200/80 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all font-medium text-slate-900"
               />
             </div>
           </div>
 
           {/* Submit Buttons */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="py-2 px-3.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="py-2 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 disabled:opacity-50"
+              variant="accent"
+              size="sm"
+              isLoading={isSubmitting}
             >
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Check In Client</span>
-            </button>
+              Check In Client
+            </Button>
           </div>
         </form>
       </div>

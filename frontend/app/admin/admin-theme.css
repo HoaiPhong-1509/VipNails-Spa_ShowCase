@@ -1,0 +1,331 @@
+/*
+ * Admin-only Dark Mode theme tokens & utilities.
+ * ---------------------------------------------------------------------------
+ * Strictly scoped to `html[data-admin-theme="dark"]` so Public Direction B
+ * (`/`, `/book`, `/services`, etc.) and Check-in Kiosk (`/checkin`) are
+ * completely isolated. Zero `!important` declarations.
+ */
+
+@layer arc-foundation {
+  html[data-admin-theme="dark"] {
+    color-scheme: dark;
+    --admin-canvas: #0B1120;
+    --admin-surface: #111827;
+    --admin-surface-elevated: #162032;
+    --admin-surface-muted: #1E293B;
+    --arc-focus-ring-color: #60A5FA;
+  }
+
+  html[data-admin-theme="dark"] .arc-ui {
+    --background: #0B1120;
+    --surface: #111827;
+    --surface-raised: #162032;
+    --surface-muted: #1E293B;
+    --foreground: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --border: #1F2937;
+    --border-subtle: #1E293B;
+    --border-strong: #475569;
+
+    --control-on: #3B82F6;
+    --control-glyph: #FFFFFF;
+    --control-track: #334155;
+    --control-thumb: #F8FAFC;
+    --control-thumb-shadow: 0 1px 3px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.14);
+
+    --success: #4ADE80;
+    --warning: #FBBF24;
+    --danger: #F87171;
+    --info: #60A5FA;
+
+    --shadow-resting: 0 1px 2px rgb(0 0 0 / 0.35);
+    --shadow-raised: 0 10px 26px -6px rgb(0 0 0 / 0.55), 0 2px 8px -1px rgb(0 0 0 / 0.4);
+    --shadow-floating: 0 22px 52px -12px rgb(0 0 0 / 0.72), 0 6px 16px -2px rgb(0 0 0 / 0.48);
+  }
+
+  html[data-admin-theme="dark"] .arc-ui-ops .arc-ui,
+  html[data-admin-theme="dark"] .arc-ui.arc-ui-ops {
+    --accent: #2563EB;
+    --accent-strong: #1D4ED8;
+    --accent-subtle: rgb(37 99 235 / 0.18);
+    --accent-foreground: #FFFFFF;
+    --info: #60A5FA;
+
+    --series-1: #3B82F6;
+    --series-2: #34D399;
+    --series-3: #FBBF24;
+    --series-4: #F87171;
+
+    --tone-sky: #60A5FA;
+    --tone-teal: #34D399;
+    --tone-amber: #FBBF24;
+    --tone-rose: #FB7185;
+  }
+}
+
+@layer theme {
+  html[data-admin-theme="dark"] {
+    /* Core Tailwind semantic variables for Admin root body & surface consumers */
+    --color-background: #0B1120;
+    --color-surface: #111827;
+    --color-surface-subtle: #162032;
+    --color-foreground: #F8FAFC;
+    --color-muted: #CBD5E1;
+    --color-subtle: #94A3B8;
+    --color-default: #334155;
+    --color-primary: #F8FAFC;
+    --color-primary-hover: #E2E8F0;
+    --color-secondary: #94A3B8;
+    --color-accent: #60A5FA;
+    --color-accent-hover: #93C5FD;
+    --color-border-strong: #64748B;
+
+    /* Neutral & Stone scales mapped cleanly for dark mode surfaces, borders & text */
+    --color-slate-50: #162032;
+    --color-slate-100: #1E293B;
+    --color-slate-200: #334155;
+    --color-slate-300: #475569;
+    --color-slate-400: #94A3B8;
+    --color-slate-500: #94A3B8;
+    --color-slate-600: #CBD5E1;
+    --color-slate-700: #E2E8F0;
+    --color-slate-800: #F1F5F9;
+    --color-slate-900: #F8FAFC;
+
+    --color-stone-50: #162032;
+    --color-stone-100: #1E293B;
+    --color-stone-200: #334155;
+    --color-stone-400: #94A3B8;
+    --color-stone-500: #94A3B8;
+    --color-stone-600: #CBD5E1;
+    --color-stone-700: #E2E8F0;
+    --color-stone-800: #F1F5F9;
+    --color-stone-900: #F8FAFC;
+
+    --color-gray-50: #162032;
+    --color-gray-100: #1E293B;
+    --color-gray-200: #334155;
+    --color-gray-400: #94A3B8;
+    --color-gray-500: #94A3B8;
+    --color-gray-600: #CBD5E1;
+    --color-gray-700: #E2E8F0;
+    --color-gray-800: #F1F5F9;
+    --color-gray-900: #F8FAFC;
+
+    --color-neutral-50: #162032;
+    --color-neutral-100: #1E293B;
+    --color-neutral-200: #334155;
+    --color-neutral-500: #94A3B8;
+    --color-neutral-600: #CBD5E1;
+    --color-neutral-700: #E2E8F0;
+    --color-neutral-800: #F1F5F9;
+    --color-neutral-900: #F8FAFC;
+
+    /* Semantic light tint scales (50/100/200) converted to rich dark tints */
+    --color-blue-50: rgb(37 99 235 / 0.16);
+    --color-blue-100: rgb(37 99 235 / 0.26);
+    --color-blue-200: rgb(59 130 246 / 0.36);
+    --color-blue-300: rgb(96 165 250 / 0.55);
+
+    --color-emerald-50: rgb(16 185 129 / 0.15);
+    --color-emerald-100: rgb(16 185 129 / 0.24);
+    --color-emerald-200: rgb(52 211 153 / 0.35);
+
+    --color-green-50: rgb(34 197 94 / 0.15);
+    --color-green-100: rgb(34 197 94 / 0.24);
+    --color-green-200: rgb(74 222 128 / 0.35);
+
+    --color-amber-50: rgb(245 158 11 / 0.15);
+    --color-amber-100: rgb(245 158 11 / 0.24);
+    --color-amber-200: rgb(251 191 36 / 0.35);
+
+    --color-orange-50: rgb(249 115 22 / 0.15);
+    --color-orange-100: rgb(249 115 22 / 0.24);
+    --color-orange-200: rgb(251 146 60 / 0.35);
+
+    --color-rose-50: rgb(244 63 94 / 0.15);
+    --color-rose-100: rgb(244 63 94 / 0.24);
+    --color-rose-200: rgb(251 113 133 / 0.35);
+
+    --color-red-50: rgb(239 68 68 / 0.15);
+    --color-red-100: rgb(239 68 68 / 0.24);
+    --color-red-200: rgb(248 113 113 / 0.35);
+
+    --color-purple-50: rgb(168 85 247 / 0.16);
+    --color-purple-100: rgb(168 85 247 / 0.26);
+    --color-purple-200: rgb(192 132 252 / 0.36);
+
+    --color-sky-50: rgb(14 165 233 / 0.16);
+    --color-sky-100: rgb(14 165 233 / 0.26);
+    --color-sky-200: rgb(56 189 248 / 0.36);
+  }
+}
+
+@layer base {
+  html[data-admin-theme="dark"] body {
+    background-color: var(--admin-canvas);
+    color: #F8FAFC;
+  }
+}
+
+@layer utilities {
+  /* Outer dashboard background canvas & sticky header bar */
+  html[data-admin-theme="dark"] .arc-ui-ops .min-h-screen.bg-slate-50,
+  html[data-admin-theme="dark"] .arc-ui-ops header.bg-slate-50 {
+    background-color: var(--admin-canvas);
+  }
+
+  /* White cards, modals, sidebar, popovers & bottom nav become elevated slate */
+  html[data-admin-theme="dark"] .bg-white:not([data-keep-white="true"]) {
+    background-color: var(--admin-surface);
+  }
+  html[data-admin-theme="dark"] .hover\:bg-white:not([data-keep-white="true"]):hover,
+  html[data-admin-theme="dark"] .focus\:bg-white:not([data-keep-white="true"]):focus {
+    background-color: var(--admin-surface-elevated);
+  }
+  html[data-admin-theme="dark"] .bg-white\/95:not([data-keep-white="true"]) {
+    background-color: rgb(17 24 39 / 0.95);
+  }
+  html[data-admin-theme="dark"] .bg-white\/90:not([data-keep-white="true"]) {
+    background-color: rgb(17 24 39 / 0.9);
+  }
+  html[data-admin-theme="dark"] .bg-white\/80:not([data-keep-white="true"]) {
+    background-color: rgb(17 24 39 / 0.8);
+  }
+
+  @media (width >= 48rem) {
+    html[data-admin-theme="dark"] .md\:bg-white:not([data-keep-white="true"]) {
+      background-color: var(--admin-surface);
+    }
+  }
+
+  /* Keep dark modal overlays, sidebar tooltips, and photo badge chips dark translucent */
+  html[data-admin-theme="dark"] .bg-slate-900 {
+    background-color: #020617;
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/30 {
+    background-color: rgb(2 6 23 / 0.55);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/40 {
+    background-color: rgb(2 6 23 / 0.65);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/50 {
+    background-color: rgb(2 6 23 / 0.72);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/55 {
+    background-color: rgb(2 6 23 / 0.75);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/60 {
+    background-color: rgb(2 6 23 / 0.78);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/65 {
+    background-color: rgb(2 6 23 / 0.82);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/70 {
+    background-color: rgb(2 6 23 / 0.84);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/75 {
+    background-color: rgb(2 6 23 / 0.88);
+  }
+  html[data-admin-theme="dark"] .bg-slate-900\/85,
+  html[data-admin-theme="dark"] .hover\:bg-slate-900\/85:hover {
+    background-color: rgb(2 6 23 / 0.92);
+  }
+
+  /* Brighten accent text colors on dark backgrounds for >= 4.5:1 contrast */
+  html[data-admin-theme="dark"] .text-black {
+    color: #F8FAFC;
+  }
+  html[data-admin-theme="dark"] .text-blue-600,
+  html[data-admin-theme="dark"] .hover\:text-blue-600:hover,
+  html[data-admin-theme="dark"] .group:hover .group-hover\:text-blue-600 {
+    color: #60A5FA;
+  }
+  html[data-admin-theme="dark"] .text-blue-700,
+  html[data-admin-theme="dark"] .hover\:text-blue-700:hover {
+    color: #93C5FD;
+  }
+  html[data-admin-theme="dark"] .text-blue-800,
+  html[data-admin-theme="dark"] .hover\:text-blue-800:hover,
+  html[data-admin-theme="dark"] .text-blue-900,
+  html[data-admin-theme="dark"] .text-blue-950 {
+    color: #DBEAFE;
+  }
+  html[data-admin-theme="dark"] .text-sky-600,
+  html[data-admin-theme="dark"] .text-sky-700 {
+    color: #38BDF8;
+  }
+  html[data-admin-theme="dark"] .text-sky-800,
+  html[data-admin-theme="dark"] .text-sky-900,
+  html[data-admin-theme="dark"] .text-sky-950 {
+    color: #BAE6FD;
+  }
+  html[data-admin-theme="dark"] .text-emerald-600,
+  html[data-admin-theme="dark"] .text-emerald-700,
+  html[data-admin-theme="dark"] .text-green-600,
+  html[data-admin-theme="dark"] .text-green-700 {
+    color: #4ADE80;
+  }
+  html[data-admin-theme="dark"] .text-emerald-800,
+  html[data-admin-theme="dark"] .text-emerald-900,
+  html[data-admin-theme="dark"] .text-emerald-950,
+  html[data-admin-theme="dark"] .text-green-800,
+  html[data-admin-theme="dark"] .text-green-900,
+  html[data-admin-theme="dark"] .text-green-950 {
+    color: #A7F3D0;
+  }
+  html[data-admin-theme="dark"] .text-amber-600,
+  html[data-admin-theme="dark"] .text-amber-700 {
+    color: #FBBF24;
+  }
+  html[data-admin-theme="dark"] .text-amber-800,
+  html[data-admin-theme="dark"] .hover\:text-amber-800:hover,
+  html[data-admin-theme="dark"] .text-amber-900,
+  html[data-admin-theme="dark"] .hover\:text-amber-900:hover,
+  html[data-admin-theme="dark"] .text-amber-900\/90 {
+    color: #FDE68A;
+  }
+  html[data-admin-theme="dark"] .text-amber-950,
+  html[data-admin-theme="dark"] .text-amber-950\/90 {
+    color: #FEF3C7;
+  }
+  html[data-admin-theme="dark"] .text-orange-700 {
+    color: #FDBA74;
+  }
+  html[data-admin-theme="dark"] .text-orange-800,
+  html[data-admin-theme="dark"] .text-orange-900,
+  html[data-admin-theme="dark"] .text-orange-950 {
+    color: #FED7AA;
+  }
+  html[data-admin-theme="dark"] .text-rose-600,
+  html[data-admin-theme="dark"] .text-rose-700,
+  html[data-admin-theme="dark"] .hover\:text-rose-700:hover,
+  html[data-admin-theme="dark"] .text-red-600,
+  html[data-admin-theme="dark"] .text-red-700 {
+    color: #FB7185;
+  }
+  html[data-admin-theme="dark"] .text-rose-800,
+  html[data-admin-theme="dark"] .text-rose-900,
+  html[data-admin-theme="dark"] .text-rose-950,
+  html[data-admin-theme="dark"] .text-red-800,
+  html[data-admin-theme="dark"] .text-red-900,
+  html[data-admin-theme="dark"] .text-red-950 {
+    color: #FECDD3;
+  }
+  html[data-admin-theme="dark"] .text-purple-600,
+  html[data-admin-theme="dark"] .text-purple-700 {
+    color: #C084FC;
+  }
+  html[data-admin-theme="dark"] .text-purple-800,
+  html[data-admin-theme="dark"] .text-purple-900,
+  html[data-admin-theme="dark"] .text-purple-950 {
+    color: #E9D5FF;
+  }
+
+  /* Ensure placeholder readability inside dark-mode fields */
+  html[data-admin-theme="dark"] input::placeholder,
+  html[data-admin-theme="dark"] textarea::placeholder {
+    color: #64748B;
+  }
+}

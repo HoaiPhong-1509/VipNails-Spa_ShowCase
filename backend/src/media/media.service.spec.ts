@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BadRequestException } from '@nestjs/common';
 import { MediaUsage } from '@prisma/client';
 import * as fs from 'fs/promises';
+import sharp from 'sharp';
 
 import { HttpException } from '@nestjs/common';
 
@@ -42,6 +43,7 @@ describe('MediaService', () => {
               findMany: jest.fn(),
               findUnique: jest.fn(),
               update: jest.fn(),
+              updateMany: jest.fn().mockResolvedValue({ count: 0 }),
               delete: jest.fn(),
               count: jest.fn().mockResolvedValue(0),
             },
@@ -174,6 +176,260 @@ describe('MediaService', () => {
       await expect(
         service.uploadMedia(mockFile, MediaUsage.GALLERY),
       ).rejects.toThrow(HttpException);
+    });
+
+    it('should resize oversized HERO images to 2560x800 (16:5)', async () => {
+      const resizeMock = jest.fn().mockReturnThis();
+      const heroSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 4000, height: 3000, format: 'jpeg' }),
+        resize: resizeMock,
+        webp: jest.fn().mockReturnThis(),
+        toBuffer: jest.fn().mockResolvedValue(Buffer.from('fake-hero-buffer')),
+      };
+      const outputSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 2560, height: 800, format: 'webp' }),
+      };
+      (sharp as unknown as jest.Mock)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => outputSharpInstance);
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'hero-1',
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.HERO);
+      expect(result).toEqual({ id: 'hero-1' });
+      expect(resizeMock).toHaveBeenCalledWith({
+        width: 2560,
+        height: 800,
+        fit: 'cover',
+        position: 'attention',
+      });
+    });
+
+    it('should auto-resize and crop 16:9 HERO images (1920x1080) to 1920x600 (16:5)', async () => {
+      const resizeMock = jest.fn().mockReturnThis();
+      const heroSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 1920, height: 1080, format: 'jpeg' }),
+        resize: resizeMock,
+        webp: jest.fn().mockReturnThis(),
+        toBuffer: jest.fn().mockResolvedValue(Buffer.from('fake-hero-buffer')),
+      };
+      const outputSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 1920, height: 600, format: 'webp' }),
+      };
+      (sharp as unknown as jest.Mock)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => outputSharpInstance);
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'hero-2',
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.HERO);
+      expect(result).toEqual({ id: 'hero-2' });
+      expect(resizeMock).toHaveBeenCalledWith({
+        width: 1920,
+        height: 600,
+        fit: 'cover',
+        position: 'attention',
+      });
+    });
+
+    it('should accept smaller HERO images (1200x900) and auto-resize to 1200x375 (16:5)', async () => {
+      const resizeMock = jest.fn().mockReturnThis();
+      const heroSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 1200, height: 900, format: 'jpeg' }),
+        resize: resizeMock,
+        webp: jest.fn().mockReturnThis(),
+        toBuffer: jest.fn().mockResolvedValue(Buffer.from('fake-hero-buffer')),
+      };
+      const outputSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 1200, height: 375, format: 'webp' }),
+      };
+      (sharp as unknown as jest.Mock)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => outputSharpInstance);
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'hero-3',
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.HERO);
+      expect(result).toEqual({ id: 'hero-3' });
+      expect(resizeMock).toHaveBeenCalledWith({
+        width: 1200,
+        height: 375,
+        fit: 'cover',
+        position: 'attention',
+      });
+    });
+
+    it('should auto-hide previous active HERO image and activate newly uploaded HERO', async () => {
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'hero-new',
+        usage: MediaUsage.HERO,
+        isActive: true,
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.HERO);
+      expect(result).toEqual({
+        id: 'hero-new',
+        usage: MediaUsage.HERO,
+        isActive: true,
+      });
+      expect(prisma.mediaAsset.updateMany).toHaveBeenCalledWith({
+        where: { usage: MediaUsage.HERO, isActive: true },
+        data: { isActive: false },
+      });
+      expect(prisma.mediaAsset.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            usage: MediaUsage.HERO,
+            isActive: true,
+          }),
+        }),
+      );
+    });
+
+    it('should auto-hide previous active ABOUT image and activate newly uploaded ABOUT', async () => {
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'about-new',
+        usage: MediaUsage.ABOUT,
+        isActive: true,
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.ABOUT);
+      expect(result).toEqual({
+        id: 'about-new',
+        usage: MediaUsage.ABOUT,
+        isActive: true,
+      });
+      expect(prisma.mediaAsset.updateMany).toHaveBeenCalledWith({
+        where: { usage: MediaUsage.ABOUT, isActive: true },
+        data: { isActive: false },
+      });
+      expect(prisma.mediaAsset.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            usage: MediaUsage.ABOUT,
+            isActive: true,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('updateMedia', () => {
+    it('should move a hidden ABOUT/HERO image into GALLERY when re-enabled', async () => {
+      (prisma.mediaAsset.findUnique as jest.Mock).mockResolvedValue({
+        id: 'hidden-about',
+        usage: MediaUsage.ABOUT,
+        isActive: false,
+        isFeatured: false,
+      });
+      (prisma.mediaAsset.count as jest.Mock).mockResolvedValue(5);
+      (prisma.mediaAsset.update as jest.Mock).mockResolvedValue({
+        id: 'hidden-about',
+        usage: MediaUsage.GALLERY,
+        isActive: true,
+        isFeatured: false,
+      });
+
+      const result = await service.updateMedia('hidden-about', {
+        isActive: true,
+      });
+
+      expect(result).toEqual({
+        id: 'hidden-about',
+        usage: MediaUsage.GALLERY,
+        isActive: true,
+        isFeatured: false,
+      });
+      expect(prisma.mediaAsset.update).toHaveBeenCalledWith({
+        where: { id: 'hidden-about' },
+        data: expect.objectContaining({
+          usage: MediaUsage.GALLERY,
+          isActive: true,
+          isFeatured: false,
+        }),
+      });
+    });
+
+    it('should hide and un-feature the oldest Homepage image when featuring a 4th image', async () => {
+      (prisma.mediaAsset.findUnique as jest.Mock).mockResolvedValue({
+        id: 'gal-4',
+        usage: MediaUsage.GALLERY,
+        isActive: true,
+        isFeatured: false,
+      });
+      (prisma.mediaAsset.findMany as jest.Mock).mockResolvedValue([
+        { id: 'hp-1' },
+        { id: 'hp-2' },
+        { id: 'hp-3' },
+      ]);
+      (prisma.mediaAsset.update as jest.Mock).mockResolvedValue({
+        id: 'gal-4',
+        usage: MediaUsage.GALLERY,
+        isActive: true,
+        isFeatured: true,
+      });
+
+      await service.updateMedia('gal-4', { isFeatured: true });
+
+      expect(prisma.mediaAsset.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['hp-1'] } },
+        data: { isFeatured: false, isActive: false },
+      });
+      expect(prisma.mediaAsset.update).toHaveBeenCalledWith({
+        where: { id: 'gal-4' },
+        data: expect.objectContaining({
+          isFeatured: true,
+          isActive: true,
+        }),
+      });
+    });
+
+    it('should clear isFeatured when hiding an asset', async () => {
+      (prisma.mediaAsset.findUnique as jest.Mock).mockResolvedValue({
+        id: 'hp-1',
+        usage: MediaUsage.GALLERY,
+        isActive: true,
+        isFeatured: true,
+      });
+      (prisma.mediaAsset.update as jest.Mock).mockResolvedValue({
+        id: 'hp-1',
+        usage: MediaUsage.GALLERY,
+        isActive: false,
+        isFeatured: false,
+      });
+
+      await service.updateMedia('hp-1', { isActive: false });
+
+      expect(prisma.mediaAsset.update).toHaveBeenCalledWith({
+        where: { id: 'hp-1' },
+        data: expect.objectContaining({
+          isActive: false,
+          isFeatured: false,
+        }),
+      });
     });
   });
 

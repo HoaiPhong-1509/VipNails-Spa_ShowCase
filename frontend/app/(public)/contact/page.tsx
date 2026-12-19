@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { fetchApi } from "../../../lib/api-client";
-import { ArrowUpRight } from "lucide-react";
 import { Facebook, Instagram } from "../../../components/icons/brand-icons";
 import { ScrollReveal } from "../../../components/public/ScrollReveal";
+import { PageHero } from "../../../components/public/PageHero";
+import { CopyButton } from "../../../components/ui/CopyButton";
 
 type BusinessInfoResponse = {
   settings: {
@@ -28,125 +30,121 @@ export default function ContactPage() {
   }, []);
 
   const settings = data?.settings || ({} as Partial<BusinessInfoResponse["settings"]>);
+  const displayPhone = settings.phone || "+1-555-010-0199";
+  const displayEmail = settings.email || "hello@example.com";
+  const displayAddress = `${settings.addressLine1 || "123 Main Street"}, ${settings.city || "Metropolis"}, ${settings.state || "NY"} ${settings.postalCode || "10001"}`;
 
-  const GOOGLE_MAPS_LINK = "https://www.google.com/maps/search/?api=1&query=123%20Main%20Street%2C%20Metropolis%2C%20NY%2010001";
   const GOOGLE_MAPS_EMBED_URL =
-    "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d6259.6485259648325!2d-81.5409442!3d35.2798112!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x885721d69c2937cf%3A0x55087791687685f4!2sVIP%20Nails%20%26%20Spa!5e1!3m2!1svi!2s!4v1789487061679!5m2!1svi!2s";
+    "https://maps.google.com/maps?q=123+Main+Street,+Metropolis,+NY+10001&output=embed";
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 overflow-hidden">
-      {/* Top Header Section */}
-      <ScrollReveal className="mb-10 md:mb-12">
-        <span className="text-accent text-xs font-semibold tracking-[0.2em] uppercase mb-3 block">
-          INQUIRIES &amp; SALON VISITS
-        </span>
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-sans text-primary font-bold tracking-tight leading-tight">
-          Get in Touch
-        </h1>
-      </ScrollReveal>
+    <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6 py-12 sm:py-16 md:py-20 overflow-hidden">
+      <PageHero
+        title="Get in Touch"
+        className="mb-10 md:mb-12"
+      />
 
-      {/* Subtle Hairline Divider */}
-      <div className="border-b border-default mb-10 md:mb-12" />
-
-      {/* 4-Item Contact Grid */}
+      {/* 4-Card Contact Grid */}
       <ScrollReveal
         delay={50}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 md:pb-12 border-b border-default"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 pb-10 md:pb-12 border-b border-default"
       >
         {/* Telephone */}
-        <div>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-muted uppercase mb-2">
-            TELEPHONE
-          </p>
-          {settings.phone ? (
-            <a
-              href={`tel:${settings.phone}`}
-              className="text-xl sm:text-2xl font-sans font-bold text-primary hover:text-accent transition-colors block"
-              aria-label={`Call VIP Nails & Spa at ${settings.phone}`}
-            >
-              {settings.phone}
-            </a>
-          ) : (
-            <p className="text-xl sm:text-2xl font-sans font-bold text-primary">
-              +1-555-010-0199
-            </p>
-          )}
+        <div className="rounded-xl bg-surface-subtle border border-default p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase mb-2.5">
+              <Phone size={14} className="text-accent" />
+              <span>TELEPHONE</span>
+            </div>
+            {settings.phone ? (
+              <a
+                href={`tel:${settings.phone}`}
+                className="text-lg sm:text-xl font-sans font-bold text-primary hover:text-accent transition-colors block"
+                aria-label={`Call VIP Nails & Spa at ${settings.phone}`}
+              >
+                {settings.phone}
+              </a>
+            ) : (
+              <p className="text-lg sm:text-xl font-sans font-bold text-primary">
+                +1-555-010-0199
+              </p>
+            )}
+          </div>
+          <CopyButton value={displayPhone} label="Copy phone" />
         </div>
 
         {/* Email Correspondence */}
-        <div>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-muted uppercase mb-2">
-            EMAIL CORRESPONDENCE
-          </p>
-          {settings.email ? (
-            <a
-              href={`mailto:${settings.email}`}
-              className="text-xl sm:text-2xl font-sans font-bold text-primary hover:text-accent transition-colors block break-all"
-              aria-label={`Email VIP Nails & Spa at ${settings.email}`}
-            >
-              {settings.email}
-            </a>
-          ) : (
-            <p className="text-xl sm:text-2xl font-sans font-bold text-primary break-all">
-              hello@example.com
-            </p>
-          )}
+        <div className="rounded-xl bg-surface-subtle border border-default p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase mb-2.5">
+              <Mail size={14} className="text-accent" />
+              <span>EMAIL CORRESPONDENCE</span>
+            </div>
+            {settings.email ? (
+              <a
+                href={`mailto:${settings.email}`}
+                className="text-base sm:text-lg font-sans font-bold text-primary hover:text-accent transition-colors block break-all"
+                aria-label={`Email VIP Nails & Spa at ${settings.email}`}
+              >
+                {settings.email}
+              </a>
+            ) : (
+              <p className="text-base sm:text-lg font-sans font-bold text-primary break-all">
+                hello@example.com
+              </p>
+            )}
+          </div>
+          <CopyButton value={displayEmail} label="Copy email" />
         </div>
 
         {/* Studio Location */}
-        <div>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-muted uppercase mb-2">
-            STUDIO LOCATION
-          </p>
-          <p className="text-xl sm:text-2xl font-sans font-bold text-primary">
-            {settings.addressLine1 || "123 Main Street"}
-          </p>
-          <p className="text-sm sm:text-base text-muted mt-1">
-            {settings.city || "Metropolis"}, {settings.state || "NC"} {settings.postalCode || "10001"}
-          </p>
+        <div className="rounded-xl bg-surface-subtle border border-default p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase mb-2.5">
+              <MapPin size={14} className="text-accent" />
+              <span>STUDIO LOCATION</span>
+            </div>
+            <p className="text-lg sm:text-xl font-sans font-bold text-primary">
+              {settings.addressLine1 || "123 Main Street"}
+            </p>
+            <p className="text-sm text-muted mt-1">
+              {settings.city || "Metropolis"}, {settings.state || "NY"} {settings.postalCode || "10001"}
+            </p>
+          </div>
+          <CopyButton value={displayAddress} label="Copy address" />
         </div>
 
-        {/* Social Channels with Icons */}
-        <div>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-wider text-muted uppercase mb-2">
+        {/* Social Channels */}
+        <div className="rounded-xl bg-surface-subtle border border-default p-5">
+          <p className="text-xs font-semibold tracking-wider text-muted uppercase mb-3">
             SOCIAL CHANNELS
           </p>
           <div className="space-y-2.5">
             <a
-              href="https://www.instagram.com/vip.nailsandspa299/"
+              href="https://www.instagram.com/example-vip-nails-spa/"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 text-base font-semibold text-primary hover:text-accent transition-colors"
+              className="group flex items-center justify-between gap-2 rounded-lg bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
               aria-label="Follow VIP Nails & Spa on Instagram"
             >
-              <Instagram
-                size={18}
-                className="text-primary group-hover:text-accent transition-colors shrink-0"
-              />
-              <span>Instagram</span>
-              <span className="text-xs font-normal text-muted">(@vip.nailsandspa299)</span>
-              <ArrowUpRight
-                size={14}
-                className="text-muted group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
-              />
+              <span className="flex items-center gap-2 min-w-0">
+                <Instagram size={16} className="text-primary shrink-0" />
+                <span className="truncate">Instagram</span>
+              </span>
+              <ArrowUpRight size={14} className="text-subtle group-hover:text-primary shrink-0" />
             </a>
             <a
-              href="https://www.facebook.com/profile.php?id=61594362775308"
+              href="https://www.facebook.com/example-vip-nails-spa"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center gap-2 text-base font-semibold text-primary hover:text-accent transition-colors"
+              className="group flex items-center justify-between gap-2 rounded-lg bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
               aria-label="Follow VIP Nails & Spa on Facebook"
             >
-              <Facebook
-                size={18}
-                className="text-primary group-hover:text-accent transition-colors shrink-0"
-              />
-              <span>Facebook</span>
-              <span className="text-xs font-normal text-muted">(VIP Nails &amp; Spa)</span>
-              <ArrowUpRight
-                size={14}
-                className="text-muted group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
-              />
+              <span className="flex items-center gap-2 min-w-0">
+                <Facebook size={16} className="text-primary shrink-0" />
+                <span className="truncate">Facebook</span>
+              </span>
+              <ArrowUpRight size={14} className="text-subtle group-hover:text-primary shrink-0" />
             </a>
           </div>
         </div>
@@ -154,22 +152,12 @@ export default function ContactPage() {
 
       {/* Map Section */}
       <ScrollReveal delay={100} className="pt-10 md:pt-12">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-          <h2 className="text-2xl sm:text-3xl font-sans font-bold text-primary">
+        <div className="mb-6">
+          <h2 className="text-2xl sm:text-3xl font-display font-bold text-primary">
             Find Our Salon
           </h2>
-          <a
-            href={GOOGLE_MAPS_LINK}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-accent transition-colors focus:outline-none rounded-sm py-1"
-            aria-label="Open VIP Nails & Spa in Google Maps"
-          >
-            <span>Open in Google Maps</span>
-            <ArrowUpRight size={16} />
-          </a>
         </div>
-        <div className="w-full h-80 sm:h-96 md:h-[460px] rounded-2xl overflow-hidden border border-default shadow-sm bg-surface">
+        <div className="w-full h-80 sm:h-96 md:h-[460px] rounded-2xl overflow-hidden border border-default bg-surface-subtle">
           <iframe
             src={GOOGLE_MAPS_EMBED_URL}
             width="100%"

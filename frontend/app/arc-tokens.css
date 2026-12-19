@@ -1,0 +1,59 @@
+/*
+ * Arc foundation — design tokens only.
+ * ---------------------------------------------------------------------------
+ * This file is the single source of truth for the Direction B palette
+ * (unified yellow / black). It is intentionally isolated:
+ *
+ *   1. Every declaration lives inside `@layer arc-foundation`, which is
+ *      declared before Tailwind's layers in `globals.css`. Anything Tailwind
+ *      emits (theme, base, components, utilities) therefore always wins.
+ *   2. Token names are namespaced `--arc-*`. They never collide with Tailwind
+ *      theme variables, so this file cannot silently retune typography,
+ *      spacing or any existing utility.
+ *   3. The only selector is `:root`. There are no element selectors, no
+ *      `!important`, no dark-theme selectors and no component classes. The
+ *      foundation holds values, not styles.
+ *
+ * Application-facing semantic names (`--color-surface`, `--color-book`, …)
+ * are mapped in `globals.css` to these primitives. Change a brand value here
+ * and every surface (public, admin, check-in) follows.
+ */
+
+@layer arc-foundation {
+  :root {
+    /* Brand ---------------------------------------------------------------- */
+    /* Primary brand yellow. Never place white text on it (1.6:1). */
+    --arc-yellow: #FEC40B;
+    --arc-yellow-hover: #FFD24A;
+    --arc-yellow-tint: #FFF7D6;
+
+    /* Ink. Direction B text and dark surfaces. */
+    --arc-black: #111111;
+    --arc-black-hover: #000000;
+    --arc-white: #FFFFFF;
+
+    /* Neutrals (secondary background + text + borders) ---------------------- */
+    --arc-gray-50: #F3F4F6;
+    --arc-gray-200: #E5E7EB;
+    --arc-gray-500: #6B7280;
+    --arc-gray-600: #4B5563;
+    --arc-gray-700: #374151;
+
+    /* Status --------------------------------------------------------------- */
+    --arc-green-700: #15803D;
+    --arc-red-600: #DC2626;
+    --arc-amber-700: #B45309;
+    --arc-amber-800: #92400E;
+
+    /* Operations (Admin & Check-in/Kiosk) — Black & Blue accent ------------ */
+    --arc-blue-600: #2563EB;
+    --arc-blue-700: #1D4ED8;
+    --arc-blue-50: #EFF6FF;
+
+    /* Focus --------------------------------------------------------------- */
+    /* Single visible focus treatment for public, admin and kiosk. */
+    --arc-focus-ring-color: var(--arc-black);
+    --arc-focus-ring-width: 2px;
+    --arc-focus-ring-offset: 2px;
+  }
+}

@@ -16,7 +16,7 @@ export function TermsContent({
       {/* Header */}
       {showHeader && (
         <div className="mb-12 md:mb-16 border-b border-default pb-8">
-          <div className="inline-flex items-center gap-2 text-accent text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
+          <div className="inline-flex items-center gap-2 text-accent-hover text-xs sm:text-sm font-semibold tracking-widest uppercase mb-3">
             <FileText size={16} />
             <span>Salon Policies &amp; Guidelines</span>
           </div>

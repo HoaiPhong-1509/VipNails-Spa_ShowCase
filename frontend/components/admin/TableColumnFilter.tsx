@@ -147,7 +147,7 @@ export function TableColumnFilter({
       {showActiveBadge && isActive && activeOption && (
         <span
           onClick={toggleOpen}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-blue-50 text-blue-700 border border-blue-200/70 normal-case cursor-pointer hover:bg-blue-100 transition-colors"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-blue-50 text-blue-700 normal-case cursor-pointer hover:bg-blue-100 transition-colors"
           title={`Filtered by: ${activeOption.label}. Click to change.`}
         >
           <span className="truncate max-w-[90px]">{activeOption.label}</span>

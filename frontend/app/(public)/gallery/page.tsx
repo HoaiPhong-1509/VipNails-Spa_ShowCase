@@ -1,6 +1,5 @@
 import { Metadata } from "next";
-
-import { ScrollReveal } from "../../../components/public/ScrollReveal";
+import { PageHero } from "../../../components/public/PageHero";
 import GalleryClient from "./GalleryClient";
 
 export const metadata: Metadata = {
@@ -8,15 +7,16 @@ export const metadata: Metadata = {
   description: "View our portfolio of premium nail and spa work.",
   alternates: {
     canonical: "/gallery",
-  }
+  },
 };
 
 export default function GalleryPage() {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-      <ScrollReveal className="max-w-2xl mb-12">
-        <h1 className="text-4xl md:text-5xl font-sans text-primary font-bold">Our Work</h1>
-      </ScrollReveal>
+    <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6 py-12 sm:py-16 md:py-20">
+      <PageHero
+        title="Our Work"
+        className="mb-10 sm:mb-12"
+      />
 
       <GalleryClient />
     </div>

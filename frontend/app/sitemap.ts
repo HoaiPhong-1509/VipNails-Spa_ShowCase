@@ -1,8 +1,7 @@
 import { MetadataRoute } from "next";
+import { SITE_ORIGIN } from "@/lib/constants/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const lastModified = new Date();
   const routes = [
     "",
     "/about",
@@ -16,8 +15,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/privacy",
     "/accessibility",
   ].map((route) => ({
-    url: `${siteUrl}${route}`,
-    lastModified,
+    // Next.js normalizes the resolved `/` canonical to the bare origin, so the
+    // sitemap uses the same no-trailing-slash form for the homepage.
+    url: route === "" ? SITE_ORIGIN : `${SITE_ORIGIN}${route}`,
     changeFrequency: "weekly" as const,
     priority: route === "" ? 1 : route === "/terms" || route === "/privacy" || route === "/accessibility" ? 0.5 : 0.8,
   }));

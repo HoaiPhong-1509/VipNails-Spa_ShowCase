@@ -65,7 +65,7 @@ function CalendarMonthGrid({
     <>
       {/* Month Navigation */}
       <div className="flex items-center justify-between mb-3">
-        <span className="font-semibold text-[#261C19] text-sm sm:text-base">
+        <span className="font-semibold text-primary text-sm sm:text-base">
           {format(currentMonth, "MMMM yyyy")}
         </span>
         <div className="flex items-center gap-1.5">
@@ -74,7 +74,7 @@ function CalendarMonthGrid({
             onClick={onPrevMonth}
             disabled={isPrevDisabled}
             aria-label="Previous month"
-            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+            className="w-8 h-8 rounded-md bg-surface border border-default hover:border-primary text-primary flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
           >
             <ChevronLeft size={15} />
           </button>
@@ -83,7 +83,7 @@ function CalendarMonthGrid({
             onClick={onNextMonth}
             disabled={isNextDisabled}
             aria-label="Next month"
-            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#382A25] flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+            className="w-8 h-8 rounded-md bg-surface border border-default hover:border-primary text-primary flex items-center justify-center transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
           >
             <ChevronRight size={15} />
           </button>
@@ -91,7 +91,7 @@ function CalendarMonthGrid({
       </div>
 
       {/* Day of Week Labels */}
-      <div className="grid grid-cols-7 gap-1 mb-1.5 text-center text-[11px] font-semibold text-[#786C65] uppercase tracking-wider">
+      <div className="grid grid-cols-7 gap-1 mb-1.5 text-center text-[11px] font-semibold text-muted uppercase tracking-wider">
         {WEEKDAY_LABELS.map((d) => (
           <div key={d} className="py-1">
             {d}
@@ -116,14 +116,14 @@ function CalendarMonthGrid({
               onClick={() => onSelectDay(dateStr)}
               className={`w-9 h-9 sm:w-10 sm:h-10 rounded-md flex items-center justify-center text-xs sm:text-sm font-medium transition-colors mx-auto tabular-nums ${
                 isSelected
-                  ? "bg-[#261C19] text-white font-semibold cursor-pointer"
+                  ? "bg-primary text-background font-semibold cursor-pointer"
                   : isDisabled
-                  ? "opacity-25 cursor-not-allowed pointer-events-none text-[#8C7A70]"
+                  ? "opacity-25 cursor-not-allowed pointer-events-none text-muted"
                   : isOutsideMonth
-                  ? "text-[#9A8E86]/45 hover:bg-[#FAF6F0]/60 cursor-pointer"
+                  ? "text-subtle/50 hover:bg-surface-subtle cursor-pointer"
                   : isToday
-                  ? "border border-[#261C19] text-[#261C19] font-semibold hover:bg-[#FAF6F0] cursor-pointer"
-                  : "text-[#261C19] hover:bg-[#FAF6F0] cursor-pointer"
+                  ? "border border-accent text-primary font-semibold hover:bg-surface-subtle cursor-pointer"
+                  : "text-foreground hover:bg-surface-subtle cursor-pointer"
               }`}
             >
               {format(day, "d")}
@@ -159,7 +159,7 @@ export function MiniCalendar({
 
   return (
     <div
-      className={`p-4 bg-white border border-[#E6DDD2] rounded-lg w-full max-w-[340px] mx-auto select-none ${className}`}
+      className={`p-4 bg-surface border border-default rounded-lg w-full max-w-[340px] mx-auto select-none ${className}`}
     >
       <CalendarMonthGrid
         currentMonth={currentMonth}
@@ -264,26 +264,26 @@ export function MiniCalendarModal({
       />
 
       {/* Sheet on mobile, Dialog on desktop */}
-      <div className="fixed z-[100] inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[360px] bg-white border border-[#E6DDD2] rounded-t-xl sm:rounded-lg p-5 animate-in slide-in-from-bottom duration-200 sm:zoom-in-95 sm:fade-in max-h-[92vh] overflow-y-auto no-scrollbar shadow-xl select-none">
+      <div className="fixed z-[100] inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:w-[360px] bg-surface border border-default rounded-t-xl sm:rounded-lg p-5 animate-in slide-in-from-bottom duration-200 sm:zoom-in-95 sm:fade-in max-h-[92vh] overflow-y-auto no-scrollbar shadow-xl select-none">
         {/* Mobile Drag Handle */}
         <div className="flex items-center justify-center pt-0 pb-3 sm:hidden">
-          <div className="w-10 h-1 bg-[#E6DDD2] rounded-full" />
+          <div className="w-10 h-1 bg-default rounded-full" />
         </div>
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3.5 mb-4 border-b border-[#EFEAE2]">
+        <div className="flex items-start justify-between gap-3 pb-3.5 mb-4 border-b border-default/80">
           <div>
-            <span className="text-[11px] font-semibold text-[#B45309] uppercase tracking-wider block">
+            <span className="text-[11px] font-semibold text-accent-hover uppercase tracking-wider block">
               {title}
             </span>
-            <div className="text-lg sm:text-xl font-sans font-bold text-[#261C19] tracking-tight mt-0.5">
+            <div className="text-lg sm:text-xl font-sans font-bold text-primary tracking-tight mt-0.5">
               {parsedSelected ? format(parsedSelected, "EEE, MMM d, yyyy") : "Choose a date"}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#786C65] hover:text-[#261C19] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-md bg-surface border border-default hover:border-primary text-muted hover:text-primary flex items-center justify-center transition-colors shrink-0 cursor-pointer"
             aria-label="Close calendar"
           >
             <X size={15} />
@@ -304,18 +304,18 @@ export function MiniCalendarModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-3.5 border-t border-[#EFEAE2]">
+        <div className="flex items-center justify-between pt-3.5 border-t border-default/80">
           <button
             type="button"
             onClick={handleTodayClick}
-            className="px-3 py-1.5 rounded-md border border-[#E6DDD2] bg-white hover:border-[#261C19] text-xs font-semibold text-[#261C19] transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-md border border-default bg-surface hover:border-primary text-xs font-semibold text-primary transition-colors cursor-pointer"
           >
             Today
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-md border border-[#E6DDD2] bg-[#FAF6F0] hover:border-[#261C19] text-xs font-semibold text-[#382A25] transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-md border border-default bg-surface-subtle hover:border-primary text-xs font-semibold text-foreground transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -366,11 +366,11 @@ export function MaterialDatePicker({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className={`flex items-center justify-between gap-2 px-3 py-1.5 h-8 rounded-md bg-white border border-[#E6DDD2] hover:border-[#261C19] text-[#261C19] font-medium text-xs transition-colors cursor-pointer select-none ${className}`}
+        className={`flex items-center justify-between gap-2 px-3 py-1.5 h-8 rounded-md bg-surface border border-default hover:border-primary text-foreground font-medium text-xs transition-colors cursor-pointer select-none ${className}`}
         aria-label="Choose date"
       >
         <span>{displayDate}</span>
-        <CalendarIcon size={14} className="text-[#786C65] shrink-0" />
+        <CalendarIcon size={14} className="text-muted shrink-0" />
       </button>
 
       <MiniCalendarModal

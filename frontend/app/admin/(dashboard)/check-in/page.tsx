@@ -8,6 +8,11 @@ import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { MiniCalendarModal } from "../../../../components/ui/MiniCalendar";
 import { Select } from "../../../../components/ui/Select";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { EmptyState } from "../../../../components/ui/EmptyState";
+import { MetricCard } from "../../../../components/ui/MetricCard";
+import { SearchField } from "../../../../components/ui/SearchField";
 import { TableColumnFilter } from "../../../../components/admin/TableColumnFilter";
 import { AdminMobileFAB, type MobileFabAction, type MobileFabFilterGroup } from "../../../../components/admin/AdminMobileFAB";
 import {
@@ -16,7 +21,6 @@ import {
   Phone,
   Users,
   X,
-  Search,
   Eye,
   RefreshCw,
   Store,
@@ -307,17 +311,15 @@ function CheckInContent() {
   const getSourceBadge = (source: "ONLINE" | "WALK_IN") => {
     if (source === "WALK_IN") {
       return (
-        <span className="inline-flex items-center gap-1.5 bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-purple-200/80">
-          <Store className="h-3 w-3" />
-          <span>Walk-in</span>
-        </span>
+        <Badge tone="neutral" pill icon={<Store className="h-3 w-3" />}>
+          Walk-in
+        </Badge>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-sky-200/80">
-        <Globe className="h-3 w-3" />
-        <span>Online</span>
-      </span>
+      <Badge tone="info" pill icon={<Globe className="h-3 w-3" />}>
+        Online
+      </Badge>
     );
   };
 
@@ -390,119 +392,60 @@ function CheckInContent() {
       <AdminPageHeader badge="Reception" title="Check-in">
         <div className="flex items-center gap-2">
           {/* New Walk-in Button (Desktop only; on mobile it is inside the + FAB) */}
-          <button
+          <Button
             type="button"
+            variant="accent"
+            size="sm"
             onClick={() => setIsWalkInModalOpen(true)}
-            className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 border border-transparent text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
+            className="hidden md:inline-flex"
             title="Create new walk-in check-in"
           >
             <UserPlus className="h-4 w-4" />
             <span>New Walk-in</span>
-          </button>
+          </Button>
           <Link
             href="/admin/events"
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 border border-slate-200/80 transition-all cursor-pointer"
           >
-            <Gift className="h-4 w-4 text-purple-600" />
+            <Gift className="h-4 w-4 text-blue-600" />
             <span>Loyalty Events</span>
           </Link>
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={handleRefresh}
             disabled={isRefreshing || isLoading}
-            className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/80 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+            className="hidden md:inline-flex"
             title="Refresh data"
           >
             <RefreshCw
               className={`h-4 w-4 text-blue-600 ${isRefreshing ? "animate-spin" : ""}`}
             />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
       </AdminPageHeader>
 
       {/* Operational Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-500">
-              Total Check-ins
-            </span>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {summary.totalCheckIns}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
-            <UserCheck className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-500">
-              Walk-in Clients
-            </span>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {summary.walkInCount}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-            <Store className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-500">
-              Online Clients
-            </span>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {summary.onlineCount}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
-            <Globe className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-xs font-medium text-slate-500">
-              Total Party Size
-            </span>
-            <div className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
-              {summary.totalGuests}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-            <Users className="h-5 w-5" />
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <MetricCard label="Total Check-ins" value={summary.totalCheckIns} />
+        <MetricCard label="Walk-in Clients" value={summary.walkInCount} />
+        <MetricCard label="Online Clients" value={summary.onlineCount} />
+        <MetricCard label="Total Party Size" value={summary.totalGuests} />
       </div>
 
       {/* Filter / Search Toolbar (Single row, no enclosing card) */}
       <div className="space-y-2">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {/* Left: Search Bar */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search client, phone, service, notes..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl bg-white border border-slate-200/80 pl-10 pr-10 py-2 sm:py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all font-medium"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                title="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <SearchField
+            wrapperClassName="flex-1 max-w-md"
+            aria-label="Search client, phone, service, notes"
+            placeholder="Search client, phone, service, notes..."
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+          />
 
           {/* Right: Date Filter Tabs, Reset Action & Count (Desktop) */}
           <div className="hidden md:flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -584,7 +527,7 @@ function CheckInContent() {
           <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-slate-400 font-medium">Active filters:</span>
             {searchQuery && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 Search: &ldquo;{searchQuery}&rdquo;
                 <button
                   type="button"
@@ -596,7 +539,7 @@ function CheckInContent() {
               </span>
             )}
             {dateFilterMode !== "TODAY" && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 Date: {dateFilterMode === "ALL" ? "All Dates" : customDate}
                 <button
                   type="button"
@@ -608,7 +551,7 @@ function CheckInContent() {
               </span>
             )}
             {sourceFilter !== "ALL" && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-slate-700 font-semibold border border-slate-200/80 shadow-2xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
                 Source: {CHECKIN_SOURCE_OPTIONS.find((o) => o.value === sourceFilter)?.label}
                 <button
                   type="button"
@@ -666,37 +609,36 @@ function CheckInContent() {
       )}
 
       {/* Main List Table / Cards */}
-      <div className="bg-transparent md:bg-white md:rounded-xl md:border md:border-slate-200/80 md:shadow-2xs overflow-hidden">
+      <div className="bg-transparent md:bg-white md:rounded-xl md:border md:border-slate-200/80 overflow-hidden">
         {isLoading ? (
-          <div className="p-12 text-center text-sm font-semibold text-slate-400 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+          <div className="p-12 text-center text-sm font-semibold text-slate-400 bg-white rounded-xl border border-slate-200/80">
             <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-blue-600" />
             Loading check-in records...
           </div>
         ) : checkIns.length === 0 ? (
-          <div className="bg-white rounded-xl p-12 text-center border border-slate-200/80 md:border-0 shadow-2xs md:shadow-none space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto">
-              <UserCheck className="h-6 w-6" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900">
-                No check-in records found
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto">
-                {isAnyFilterActive
+          <div className="bg-white rounded-xl border border-slate-200/80 md:border-0">
+            <EmptyState
+              icon={<UserCheck className="h-6 w-6" />}
+              title="No check-in records found"
+              description={
+                isAnyFilterActive
                   ? "No clients match your current search and filter criteria. Try adjusting your filters."
-                  : "No client check-ins recorded for the selected date."}
-              </p>
-            </div>
-            {isAnyFilterActive && (
-              <button
-                type="button"
-                onClick={handleClearAllFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer transition-all"
-              >
-                <FilterX className="h-3.5 w-3.5" />
-                <span>Clear all filters</span>
-              </button>
-            )}
+                  : "No client check-ins recorded for the selected date."
+              }
+              action={
+                isAnyFilterActive ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleClearAllFilters}
+                  >
+                    <FilterX className="h-3.5 w-3.5" />
+                    <span>Clear all filters</span>
+                  </Button>
+                ) : undefined
+              }
+            />
           </div>
         ) : (
           <>
@@ -756,7 +698,7 @@ function CheckInContent() {
                       </td>
 
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px] border border-slate-200/80">
+                        <span className="inline-flex items-center gap-1 font-medium text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
                           <Users className="h-3 w-3" />
                           <span>{item.partySize}</span>
                         </span>
@@ -764,14 +706,14 @@ function CheckInContent() {
 
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">
                             {item.visitCount && item.visitCount > 1
                               ? `${item.visitCount} visits`
                               : "1st visit"}
                           </span>
                           {item.activeReward && (
                             <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700"
                               title={`Reward: ${item.activeReward.rewardSummary} (${item.activeReward.claimCode})`}
                             >
                               <Gift className="h-3 w-3 text-amber-500" />
@@ -828,7 +770,7 @@ function CheckInContent() {
                         {item.customerName}
                       </span>
                       {item.partySize > 1 && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold bg-purple-50 text-purple-700 px-1.5 py-0.2 rounded border border-purple-200 shrink-0">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold bg-purple-50 text-purple-700 px-1.5 py-0.2 rounded shrink-0">
                           <Users size={9} className="shrink-0" />
                           <span>{item.partySize}p</span>
                         </span>
@@ -846,14 +788,14 @@ function CheckInContent() {
                         {formatTime(item.checkedInAt)}
                       </span>
                       <span className="text-slate-300">•</span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">
                         {item.visitCount && item.visitCount > 1
                           ? `${item.visitCount} visits`
                           : "1st visit"}
                       </span>
                       {item.activeReward && (
                         <span
-                          className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-50 text-amber-700"
                           title={item.activeReward.rewardSummary}
                         >
                           <Gift className="h-2.5 w-2.5 text-amber-500" />
@@ -882,7 +824,7 @@ function CheckInContent() {
 
             {/* Server-Side Pagination Bar */}
             {meta.total > 0 && (
-              <div className="p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 md:border-0 md:border-t md:border-slate-100 md:rounded-none shadow-2xs md:shadow-none mt-2 md:mt-0 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+              <div className="p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 md:border-0 md:border-t md:border-slate-100 md:rounded-none mt-2 md:mt-0 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
                 <div className="flex items-center gap-4 flex-wrap">
                   <span className="text-xs text-slate-500">
                     Showing{" "}
@@ -1050,7 +992,7 @@ function CheckInContent() {
               <div className="py-2.5 border-y border-slate-100 space-y-2">
                 <div className="flex items-center justify-between py-0.5">
                   <span className="text-slate-500">Total Visits:</span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
                     {selectedDetailRecord.visitCount && selectedDetailRecord.visitCount > 1
                       ? `${selectedDetailRecord.visitCount} visits recorded`
                       : "1st visit (New client)"}

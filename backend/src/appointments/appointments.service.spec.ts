@@ -548,6 +548,81 @@ describe('AppointmentsService - Matrix', () => {
       expect(hasSearch).toBe(true);
     });
 
+    it('10. Enriches serviceNameSnapshot with category + variantName and splits bufferMinutes from serviceDuration', async () => {
+      mockPrisma.appointment.count.mockResolvedValue(1);
+      mockPrisma.appointment.findMany.mockResolvedValue([
+        {
+          ...mockApptRecord,
+          guests: [
+            {
+              id: 'guest-1',
+              guestIndex: 1,
+              totalDuration: 60,
+              totalPrice: new Prisma.Decimal(85),
+              services: [
+                {
+                  id: 'svc-snap-1',
+                  serviceId: 'svc-1',
+                  orderIndex: 0,
+                  serviceNameSnapshot: 'Organic Pedicure',
+                  priceSnapshot: new Prisma.Decimal(45),
+                  durationSnapshot: 25,
+                  service: {
+                    id: 'svc-1',
+                    name: 'Organic Pedicure',
+                    variantName: 'Gel',
+                    category: { name: 'Pedicures' },
+                  },
+                },
+                {
+                  id: 'svc-snap-2',
+                  serviceId: 'svc-2',
+                  orderIndex: 1,
+                  serviceNameSnapshot: 'Gel Manicure',
+                  priceSnapshot: new Prisma.Decimal(40),
+                  durationSnapshot: 25,
+                  service: {
+                    id: 'svc-2',
+                    name: 'Gel Manicure',
+                    variantName: null,
+                    category: { name: 'Manicures' },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.getAdminAppointments({ page: 1, limit: 10 });
+
+      expect(result.data[0].serviceNameSnapshot).toBe(
+        'Pedicures · Organic Pedicure (Gel), Manicures · Gel Manicure',
+      );
+      expect(result.data[0].durationSnapshot).toBe(60);
+      expect(result.data[0].serviceDuration).toBe(50);
+      expect(result.data[0].bufferMinutes).toBe(10);
+      expect(result.data[0].guests[0].serviceDuration).toBe(50);
+      expect(result.data[0].guests[0].bufferMinutes).toBe(10);
+      expect(result.data[0].guests[0].services[0]).toMatchObject({
+        serviceId: 'svc-1',
+        serviceName: 'Organic Pedicure',
+        variantName: 'Gel',
+        categoryName: 'Pedicures',
+      });
+    });
+
+    it('11. Returns bufferMinutes as 0 when totalDuration matches service duration sum', async () => {
+      mockPrisma.appointment.count.mockResolvedValue(1);
+      mockPrisma.appointment.findMany.mockResolvedValue([mockApptRecord]);
+
+      const result = await service.getAdminAppointments({ page: 1, limit: 10 });
+
+      expect(result.data[0].durationSnapshot).toBe(60);
+      expect(result.data[0].serviceDuration).toBe(60);
+      expect(result.data[0].bufferMinutes).toBe(0);
+    });
+
     it('10. Combines Date, Status, Source, Search, and Pagination correctly', async () => {
       mockPrisma.appointment.count.mockResolvedValue(1);
       mockPrisma.appointment.findMany.mockResolvedValue([mockApptRecord]);
@@ -1167,6 +1242,213 @@ describe('AppointmentsService - Matrix', () => {
       const created = await service.createAppointment(validDto);
       expect(created.id).toBe('appt-new');
       expect(eventBus.publish).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('getDashboardStats - Unified Time-Range Overview', () => {
+    it('computes unified 7d metrics, dailyRevenue points, categoryBreakdown, and previous-period deltas', async () => {
+      // Fake system time is 2026-10-14T10:00:00Z (2026-10-14 in America/New_York).
+      // 7d window: 2026-10-08 .. 2026-10-14; previous 7d: 2026-10-01 .. 2026-10-07.
+      mockPrisma.appointment.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'curr-1',
+            customerName: 'Alice',
+            customerPhone: '5550100101',
+            customer: { email: 'alice@example.com' },
+            startAt: new Date('2026-10-14T15:00:00Z'),
+            endAt: new Date('2026-10-14T16:00:00Z'),
+            createdAt: new Date('2026-10-14T12:00:00Z'),
+            status: AppointmentStatus.COMPLETED,
+            partySize: 1,
+            notes: 'Gel soak off needed',
+            source: AppointmentSource.ONLINE,
+            guests: [
+              {
+                id: 'g-1',
+                guestIndex: 1,
+                totalDuration: 70,
+                totalPrice: new Prisma.Decimal(85),
+                services: [
+                  {
+                    id: 'gs-1',
+                    serviceId: 'svc-1',
+                    orderIndex: 0,
+                    serviceNameSnapshot: 'Gel Manicure',
+                    durationSnapshot: 25,
+                    priceSnapshot: new Prisma.Decimal(40),
+                    service: {
+                      id: 'svc-1',
+                      name: 'Gel Manicure',
+                      variantName: null,
+                      category: { name: 'Manicures' },
+                    },
+                  },
+                  {
+                    id: 'gs-2',
+                    serviceId: 'svc-2',
+                    orderIndex: 1,
+                    serviceNameSnapshot: 'Organic Pedicure',
+                    durationSnapshot: 35,
+                    priceSnapshot: new Prisma.Decimal(45),
+                    service: {
+                      id: 'svc-2',
+                      name: 'Organic Pedicure',
+                      variantName: 'Gel',
+                      category: { name: 'Pedicures' },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            id: 'curr-2',
+            customerName: 'Bob',
+            customerPhone: '5550100102',
+            startAt: new Date('2026-10-10T16:00:00Z'),
+            endAt: new Date('2026-10-10T16:30:00Z'),
+            status: AppointmentStatus.CANCELLED,
+            partySize: 1,
+            source: AppointmentSource.WALK_IN,
+            guests: [
+              {
+                totalPrice: new Prisma.Decimal(50),
+                services: [
+                  {
+                    serviceNameSnapshot: 'VIP Spa Pedicure',
+                    priceSnapshot: new Prisma.Decimal(50),
+                    service: {
+                      name: 'VIP Spa Pedicure',
+                      variantName: null,
+                      category: { name: 'Pedicures' },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'prev-1',
+            startAt: new Date('2026-10-05T15:00:00Z'),
+            status: AppointmentStatus.COMPLETED,
+            guests: [{ totalPrice: new Prisma.Decimal(50) }],
+          },
+          {
+            id: 'prev-2',
+            startAt: new Date('2026-10-03T15:00:00Z'),
+            status: AppointmentStatus.CONFIRMED,
+            guests: [{ totalPrice: new Prisma.Decimal(50) }],
+          },
+        ]);
+
+      const stats = await service.getDashboardStats('7d');
+
+      expect(stats.range).toBe('7d');
+      expect(stats.days).toBe(7);
+      expect(stats.startDate).toBe('2026-10-08');
+      expect(stats.endDate).toBe('2026-10-14');
+      expect(stats.dailyRevenue).toHaveLength(7);
+      // Cancelled appointment must NOT be included in revenue or category breakdown
+      expect(stats.metrics.revenue).toEqual({
+        value: 85,
+        previousValue: 100,
+        changePercent: -15,
+      });
+      expect(stats.metrics.appointments).toEqual({
+        value: 2,
+        previousValue: 2,
+        changePercent: 0,
+      });
+      expect(stats.metrics.completed).toEqual({
+        value: 1,
+        previousValue: 1,
+        changePercent: 0,
+      });
+      expect(stats.metrics.completionRate).toEqual({
+        value: 50,
+        previousValue: 50,
+        changePercent: 0,
+      });
+      expect(stats.dailyRevenue[6].date).toBe('2026-10-14');
+      expect(stats.dailyRevenue[6].current).toBe(85);
+      expect(stats.categoryBreakdown).toEqual([
+        { key: 'pedicures', label: 'Pedicures', count: 1, revenue: 45 },
+        { key: 'manicures', label: 'Manicures', count: 1, revenue: 40 },
+      ]);
+      expect(stats.recentAppointments).toHaveLength(2);
+      expect(stats.recentAppointments[0].serviceSummary).toBe(
+        'Manicures · Gel Manicure, Pedicures · Organic Pedicure (Gel)',
+      );
+      expect(stats.recentAppointments[0]).toMatchObject({
+        customerEmail: 'alice@example.com',
+        createdAt: '2026-10-14T12:00:00.000Z',
+        notes: 'Gel soak off needed',
+        priceSnapshot: '85.00',
+        serviceDuration: 60,
+        durationSnapshot: 70,
+        bufferMinutes: 10,
+      });
+      expect(stats.recentAppointments[0].guests[0].services).toEqual([
+        expect.objectContaining({
+          serviceName: 'Gel Manicure',
+          variantName: null,
+          categoryName: 'Manicures',
+          durationSnapshot: 25,
+          priceSnapshot: '40.00',
+        }),
+        expect.objectContaining({
+          serviceName: 'Organic Pedicure',
+          variantName: 'Gel',
+          categoryName: 'Pedicures',
+          durationSnapshot: 35,
+          priceSnapshot: '45.00',
+        }),
+      ]);
+    });
+
+    it('defaults to 30d window and returns null changePercent when previous period has no data', async () => {
+      mockPrisma.appointment.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'curr-only',
+            customerName: 'Claire',
+            customerPhone: '5550100103',
+            startAt: new Date('2026-10-14T15:00:00Z'),
+            endAt: new Date('2026-10-14T15:30:00Z'),
+            status: AppointmentStatus.CONFIRMED,
+            partySize: 1,
+            source: AppointmentSource.ONLINE,
+            guests: [
+              {
+                totalPrice: new Prisma.Decimal(40),
+                services: [
+                  {
+                    serviceNameSnapshot: 'Manicures · Gel Manicure',
+                    priceSnapshot: new Prisma.Decimal(40),
+                    service: null,
+                  },
+                ],
+              },
+            ],
+          },
+        ])
+        .mockResolvedValueOnce([]);
+
+      const stats = await service.getDashboardStats();
+
+      expect(stats.range).toBe('30d');
+      expect(stats.days).toBe(30);
+      expect(stats.dailyRevenue).toHaveLength(30);
+      expect(stats.metrics.revenue.changePercent).toBeNull();
+      expect(stats.metrics.appointments.changePercent).toBeNull();
+      expect(stats.metrics.completed.changePercent).toBeNull();
+      expect(stats.metrics.completionRate.changePercent).toBeNull();
+      expect(stats.categoryBreakdown).toEqual([
+        { key: 'manicures', label: 'Manicures', count: 1, revenue: 40 },
+      ]);
     });
   });
 });

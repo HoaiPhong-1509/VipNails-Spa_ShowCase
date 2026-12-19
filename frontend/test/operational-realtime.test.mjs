@@ -1403,7 +1403,9 @@ test('Frontend integration contracts: concurrent toasts, provider nesting, and p
 
   assert.ok(ctxSrc.includes('GENERIC_BOOKING_TOAST'));
   assert.ok(ctxSrc.includes('GENERIC_CHECKIN_TOAST'));
-  assert.ok(ctxSrc.includes('toasts.map('));
+  assert.ok(ctxSrc.includes('<ToastStackProvider'));
+  assert.ok(ctxSrc.includes('<ToastStack'));
+  assert.ok(ctxSrc.includes('visibleToasts={MAX_VISIBLE_TOASTS}'));
   assert.ok(ctxSrc.includes('CrossTabRealtimeCoordinator'));
 
   const rtIdx = shellSrc.indexOf('<OperationalRealtimeProvider>');

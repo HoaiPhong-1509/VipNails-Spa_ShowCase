@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchApi } from "../../../../lib/api-client";
 import { Alert } from "../../../../components/ui/Alert";
+import { Button } from "../../../../components/ui/Button";
+import { Input } from "../../../../components/ui/Input";
 import { ArrowLeft } from "lucide-react";
 
 function EmergencyLoginForm() {
@@ -80,7 +82,7 @@ function EmergencyLoginForm() {
               <label htmlFor="email" className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-black mb-1.5 block">
                 Email Address
               </label>
-              <input
+              <Input
                 id="email"
                 name="email"
                 type="email"
@@ -90,7 +92,7 @@ function EmergencyLoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@example.com"
-                className="w-full rounded-lg border border-black/20 bg-white px-4 py-3.5 text-base text-black placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-13 px-4 text-base"
               />
             </div>
 
@@ -98,7 +100,7 @@ function EmergencyLoginForm() {
               <label htmlFor="password" className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-black mb-1.5 block">
                 Password
               </label>
-              <input
+              <Input
                 id="password"
                 name="password"
                 type="password"
@@ -108,21 +110,20 @@ function EmergencyLoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-black/20 bg-white px-4 py-3.5 text-base text-black placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-black transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-13 px-4 text-base"
               />
             </div>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={isLoading}
-            className="w-full inline-flex items-center justify-center font-medium px-6 py-3.5 rounded-lg text-base sm:text-lg bg-black text-white hover:bg-neutral-800 active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-black/30 disabled:opacity-50 disabled:pointer-events-none shadow-xs cursor-pointer"
+            variant="primary"
+            size="lg"
+            isLoading={isLoading}
+            className="w-full min-h-13 text-base sm:text-lg"
           >
-            {isLoading ? (
-              <span className="mr-3 inline-block h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-            ) : null}
-            <span>Sign In with Password</span>
-          </button>
+            Sign In with Password
+          </Button>
         </form>
 
         <div className="mt-10 pt-8 border-t border-black/10 w-full max-w-md mx-auto text-center">

@@ -7,17 +7,19 @@ import { fetchApi } from "../../../../lib/api-client";
 import { AdminPageHeader } from "../../../../components/admin/AdminPageHeader";
 import { AdminMobileFAB, type MobileFabAction } from "../../../../components/admin/AdminMobileFAB";
 import { Alert } from "../../../../components/ui/Alert";
+import { Badge } from "../../../../components/ui/Badge";
+import { Button } from "../../../../components/ui/Button";
+import { EmptyState } from "../../../../components/ui/EmptyState";
+import { MetricCard } from "../../../../components/ui/MetricCard";
+import { SearchField } from "../../../../components/ui/SearchField";
 import { Select } from "../../../../components/ui/Select";
 import {
   Users,
-  Search,
   RefreshCw,
   Eye,
   ChevronLeft,
   ChevronRight,
   Phone,
-  UserPlus,
-  UserCheck,
   X,
 } from "lucide-react";
 import { useSalonTimezone } from "../../../../components/admin/SalonTimezoneContext";
@@ -273,47 +275,19 @@ function CustomersContent() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "COMPLETED":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-            Completed
-          </span>
-        );
+        return <Badge tone="success" size="sm">Completed</Badge>;
       case "CHECKED_IN":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200/80">
-            Checked In
-          </span>
-        );
+        return <Badge tone="info" size="sm">Checked In</Badge>;
       case "CONFIRMED":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200/80">
-            Confirmed
-          </span>
-        );
+        return <Badge tone="info" size="sm">Confirmed</Badge>;
       case "PENDING":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80">
-            Pending
-          </span>
-        );
+        return <Badge tone="warning" size="sm">Pending</Badge>;
       case "CANCELLED":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-            Cancelled
-          </span>
-        );
+        return <Badge tone="neutral" size="sm">Cancelled</Badge>;
       case "NO_SHOW":
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200/80">
-            No Show
-          </span>
-        );
+        return <Badge tone="danger" size="sm">No Show</Badge>;
       default:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-            {status}
-          </span>
-        );
+        return <Badge tone="neutral" size="sm">{status}</Badge>;
     }
   };
 
@@ -339,87 +313,49 @@ function CustomersContent() {
     <div className="space-y-3.5 pb-8">
       {/* Header */}
       <AdminPageHeader badge="Administration" title="Customer Directory">
-        <button
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
           onClick={handleRefresh}
           disabled={isRefreshing || isLoading}
-          className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 border border-slate-200/80 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
+          className="hidden md:inline-flex"
           title="Refresh customers"
         >
           <RefreshCw
             className={`h-4 w-4 text-blue-600 ${isRefreshing ? "animate-spin" : ""}`}
           />
           <span>Refresh</span>
-        </button>
+        </Button>
       </AdminPageHeader>
 
-      {/* Directory-Wide KPI Cards — Grouped into 1 row on mobile */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
-        <div className="bg-white rounded-xl px-3 py-3 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[9px] sm:text-xs font-medium text-slate-500 whitespace-nowrap">
-              Total Customers
-            </span>
-            <div className="hidden sm:flex w-9 h-9 rounded-lg bg-blue-50 items-center justify-center text-blue-600 shrink-0">
-              <Users className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-base sm:text-3xl font-bold text-slate-900 mt-1 sm:mt-2">
-            {summary.totalCustomers}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl px-3 py-3 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[9px] sm:text-xs font-medium text-slate-500 whitespace-nowrap">
-              Returning Clients
-            </span>
-            <div className="hidden sm:flex w-9 h-9 rounded-lg bg-emerald-50 items-center justify-center text-emerald-600 shrink-0">
-              <UserCheck className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-base sm:text-3xl font-bold text-emerald-600 mt-1 sm:mt-2">
-            {summary.returningCount}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl px-3 py-3 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[9px] sm:text-xs font-medium text-slate-500 whitespace-nowrap">
-              New Profiles
-            </span>
-            <div className="hidden sm:flex w-9 h-9 rounded-lg bg-sky-50 items-center justify-center text-sky-600 shrink-0">
-              <UserPlus className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="text-base sm:text-3xl font-bold text-sky-600 mt-1 sm:mt-2">
-            {summary.newCount}
-          </div>
-        </div>
+      {/* Directory-Wide KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5">
+        <MetricCard
+          label="Total Customers"
+          value={summary.totalCustomers}
+          className="col-span-2 sm:col-span-1"
+        />
+        <MetricCard label="Returning Clients" value={summary.returningCount} />
+        <MetricCard label="New Profiles" value={summary.newCount} />
       </div>
 
       {/* Search and Filters Toolbar (Single row, no enclosing card) */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by customer name or phone..."
-            className="w-full pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-200/80 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all font-medium"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <SearchField
+          wrapperClassName="flex-1 max-w-md"
+          aria-label="Search by customer name or phone"
+          value={searchInput}
+          onValueChange={(val) => {
+            if (val === "" && searchInput !== "") {
+              handleClearSearch();
+            } else {
+              setSearchInput(val);
+            }
+          }}
+          placeholder="Search by customer name or phone..."
+        />
 
         <div className="text-xs font-semibold text-slate-500">
           {meta.total} {meta.total === 1 ? "customer" : "customers"}
@@ -434,9 +370,9 @@ function CustomersContent() {
       )}
 
       {/* Customer List Card */}
-      <div className="bg-transparent md:bg-white md:rounded-xl md:border md:border-slate-200/80 md:shadow-2xs overflow-hidden">
+      <div className="bg-transparent md:bg-white md:rounded-xl md:border md:border-slate-200/80 overflow-hidden">
         {isLoading ? (
-          <div className="p-8 space-y-4 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+          <div className="p-8 space-y-4 bg-white rounded-xl border border-slate-200/80">
             {[1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
@@ -456,27 +392,28 @@ function CustomersContent() {
             ))}
           </div>
         ) : customers.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 mx-auto mb-3">
-              <Users className="h-6 w-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900">
-              No customers found
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto mt-1">
-              {searchTerm
-                ? `No customers matched "${searchTerm}". Try a different name or phone number.`
-                : "Customers will automatically be listed here as bookings and walk-in check-ins take place."}
-            </p>
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                className="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-              >
-                Clear Search
-              </button>
-            )}
+          <div className="bg-white rounded-xl border border-slate-200/80">
+            <EmptyState
+              icon={<Users className="h-6 w-6" />}
+              title="No customers found"
+              description={
+                searchTerm
+                  ? `No customers matched "${searchTerm}". Try a different name or phone number.`
+                  : "Customers will automatically be listed here as bookings and walk-in check-ins take place."
+              }
+              action={
+                searchTerm ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleClearSearch}
+                  >
+                    Clear Search
+                  </Button>
+                ) : undefined
+              }
+            />
           </div>
         ) : (
           <>
@@ -537,10 +474,10 @@ function CustomersContent() {
                         <span
                           className={`inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[10px] font-medium ${
                             customer.totalCompletedVisits >= 5
-                              ? "bg-purple-50 text-purple-700 border border-purple-200/80"
+                              ? "bg-purple-50 text-purple-700"
                               : customer.totalCompletedVisits >= 2
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                              : "bg-slate-100 text-slate-700 border border-slate-200/80"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-700"
                           }`}
                         >
                           {customer.totalCompletedVisits}{" "}
@@ -631,10 +568,10 @@ function CustomersContent() {
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
                           customer.totalCompletedVisits >= 5
-                            ? "bg-purple-50 text-purple-700 border border-purple-200/80"
+                            ? "bg-purple-50 text-purple-700"
                             : customer.totalCompletedVisits >= 2
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                            : "bg-slate-100 text-slate-700 border border-slate-200/80"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-slate-100 text-slate-700"
                         }`}
                       >
                         {customer.totalCompletedVisits}{" "}
@@ -672,7 +609,7 @@ function CustomersContent() {
 
         {/* Server-Side Pagination Bar — Visible whenever records exist */}
         {meta.total > 0 && (
-          <div className="p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 md:border-0 md:border-t md:border-slate-100 md:rounded-none shadow-2xs md:shadow-none mt-2 md:mt-0 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+          <div className="p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 md:border-0 md:border-t md:border-slate-100 md:rounded-none mt-2 md:mt-0 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
             <div className="flex items-center gap-4 flex-wrap">
               <span className="text-xs text-slate-500">
                 Showing{" "}
@@ -811,10 +748,10 @@ function CustomersContent() {
                 <span
                   className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                     selectedCustomerDetail.totalCompletedVisits >= 5
-                      ? "bg-purple-50 text-purple-700 border border-purple-200/80"
+                      ? "bg-purple-50 text-purple-700"
                       : selectedCustomerDetail.totalCompletedVisits >= 2
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                      : "bg-slate-100 text-slate-700 border border-slate-200/80"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-700"
                   }`}
                 >
                   {selectedCustomerDetail.totalCompletedVisits} visits

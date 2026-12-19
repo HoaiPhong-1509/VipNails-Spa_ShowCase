@@ -15,7 +15,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { Alert } from "../../ui/Alert";
+import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { EmptyState } from "../../ui/EmptyState";
+import { Input } from "../../ui/Input";
+import { SegmentedControl } from "../../ui/SegmentedControl";
 import { Select } from "../../ui/Select";
 import { notificationOpsApi } from "../../../lib/notifications/ops-api";
 import {
@@ -407,7 +411,7 @@ export function NotificationOpsSection({
             </p>
           </div>
           <span
-            className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold shrink-0 ${getToneBadgeClasses(
+            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${getToneBadgeClasses(
               pres.tone,
             )}`}
           >
@@ -475,7 +479,7 @@ export function NotificationOpsSection({
   return (
     <section
       aria-label="Notification System Operations"
-      className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-4"
+      className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200/80 space-y-4"
     >
       {/* Header + Overall Health vs Telemetry Status */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3.5 border-b border-slate-100">
@@ -489,14 +493,14 @@ export function NotificationOpsSection({
                 Notification Pipeline Operations
               </h2>
               <span
-                className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${getToneBadgeClasses(
+                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${getToneBadgeClasses(
                   healthPresentation.tone,
                 )}`}
               >
                 Overall: {healthPresentation.label}
               </span>
               <span
-                className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${getToneBadgeClasses(
+                className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${getToneBadgeClasses(
                   healthPresentation.telemetryTone,
                 )}`}
               >
@@ -560,78 +564,54 @@ export function NotificationOpsSection({
       )}
 
       {/* Navigation Tabs */}
-      <div
-        role="tablist"
-        aria-label="Notification operational sections"
-        className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 pb-3"
-      >
-        {(
-          [
+      <div className="max-w-full overflow-x-auto border-b border-slate-100 pb-3">
+        <SegmentedControl
+          label="Notification operational sections"
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as OpsTabId)}
+          options={[
             {
-              id: "overview",
+              value: "overview",
               label: "Overview & Alerts",
-              icon: Activity,
-              badge:
-                summary &&
-                summary.alertCounts.critical + summary.alertCounts.warning > 0
-                  ? summary.alertCounts.critical + summary.alertCounts.warning
-                  : null,
-            },
-            {
-              id: "deliveries",
-              label: "Push Deliveries",
-              icon: Send,
-              badge:
-                typeof ambiguousUnackCount === "number" &&
-                ambiguousUnackCount > 0
-                  ? ambiguousUnackCount
-                  : null,
-            },
-            {
-              id: "outbox",
-              label: "Outbox Queue",
-              icon: Inbox,
-              badge: null,
-            },
-            {
-              id: "retention",
-              label: "Retention & Events",
-              icon: Trash2,
-              badge: null,
-            },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
-                isActive
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 stroke-[1.8]" />
-              <span>{tab.label}</span>
-              {tab.badge !== null && (
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                    isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-rose-100 text-rose-700"
-                  }`}
-                >
-                  {tab.badge}
+              accessory: (
+                <span className="inline-flex items-center gap-1">
+                  <Activity className="w-3.5 h-3.5 stroke-[1.8]" aria-hidden="true" />
+                  {summary &&
+                    summary.alertCounts.critical + summary.alertCounts.warning > 0 && (
+                      <Badge tone="danger" size="sm" pill>
+                        {summary.alertCounts.critical + summary.alertCounts.warning}
+                      </Badge>
+                    )}
                 </span>
-              )}
-            </button>
-          );
-        })}
+              ),
+            },
+            {
+              value: "deliveries",
+              label: "Push Deliveries",
+              accessory: (
+                <span className="inline-flex items-center gap-1">
+                  <Send className="w-3.5 h-3.5 stroke-[1.8]" aria-hidden="true" />
+                  {typeof ambiguousUnackCount === "number" &&
+                    ambiguousUnackCount > 0 && (
+                      <Badge tone="danger" size="sm" pill>
+                        {ambiguousUnackCount}
+                      </Badge>
+                    )}
+                </span>
+              ),
+            },
+            {
+              value: "outbox",
+              label: "Outbox Queue",
+              accessory: <Inbox className="w-3.5 h-3.5 stroke-[1.8]" aria-hidden="true" />,
+            },
+            {
+              value: "retention",
+              label: "Retention & Events",
+              accessory: <Trash2 className="w-3.5 h-3.5 stroke-[1.8]" aria-hidden="true" />,
+            },
+          ]}
+        />
       </div>
 
       {/* TAB 1: OVERVIEW & ALERTS */}
@@ -850,7 +830,7 @@ export function NotificationOpsSection({
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getToneBadgeClasses(
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${getToneBadgeClasses(
                                 badge.tone,
                               )}`}
                             >
@@ -970,45 +950,37 @@ export function NotificationOpsSection({
                 { value: "asc", label: "Oldest First" },
               ]}
             />
-            <div className="space-y-1">
-              <label
-                htmlFor="ops-delivery-event-type"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Event Type
-              </label>
-              <input
-                id="ops-delivery-event-type"
-                type="text"
-                value={deliveryEventType}
-                onChange={(e) => {
-                  setDeliveryEventType(e.target.value);
-                  setDeliveryCursorStack([]);
-                  setDeliveryCurrentCursor(undefined);
-                }}
-                placeholder="e.g. APPOINTMENT_CREATED"
-                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
-              />
-            </div>
+            <Input
+              id="ops-delivery-event-type"
+              label="Event Type"
+              type="text"
+              value={deliveryEventType}
+              onChange={(e) => {
+                setDeliveryEventType(e.target.value);
+                setDeliveryCursorStack([]);
+                setDeliveryCurrentCursor(undefined);
+              }}
+              placeholder="e.g. APPOINTMENT_CREATED"
+            />
           </div>
 
           {deliveries?.summary?.counts && (
             <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Accepted: <strong>{deliveries.summary.counts.ACCEPTED}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Retry: <strong>{deliveries.summary.counts.RETRY}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Standard Failed:{" "}
                 <strong>{deliveries.summary.counts.standardFailed}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+              <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800">
                 Ambiguous Unacknowledged:{" "}
                 <strong>{deliveries.summary.counts.ambiguousUnacknowledged}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Ambiguous Total:{" "}
                 <strong>{deliveries.summary.counts.ambiguousFailed}</strong>
               </span>
@@ -1020,9 +992,11 @@ export function NotificationOpsSection({
               Loading push delivery records...
             </div>
           ) : deliveries && deliveries.items.length === 0 ? (
-            <div className="py-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
-              No push delivery records match the selected filters.
-            </div>
+            <EmptyState
+              icon={<Send className="h-5 w-5" />}
+              title="No push delivery records match the selected filters."
+              className="rounded-xl border border-dashed border-slate-200"
+            />
           ) : deliveries ? (
             <>
               <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
@@ -1045,7 +1019,7 @@ export function NotificationOpsSection({
                         <tr key={item.id} className="align-top">
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             <span
-                              className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${getToneBadgeClasses(
+                              className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${getToneBadgeClasses(
                                 badge.tone,
                               )}`}
                             >
@@ -1245,47 +1219,39 @@ export function NotificationOpsSection({
                 { value: "asc", label: "Oldest First" },
               ]}
             />
-            <div className="space-y-1">
-              <label
-                htmlFor="ops-outbox-event-type"
-                className="block text-xs font-semibold text-slate-700"
-              >
-                Event Type
-              </label>
-              <input
-                id="ops-outbox-event-type"
-                type="text"
-                value={outboxEventType}
-                onChange={(e) => {
-                  setOutboxEventType(e.target.value);
-                  setOutboxCursorStack([]);
-                  setOutboxCurrentCursor(undefined);
-                }}
-                placeholder="e.g. SECURITY_ACCOUNT_LOCKED"
-                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
-              />
-            </div>
+            <Input
+              id="ops-outbox-event-type"
+              label="Event Type"
+              type="text"
+              value={outboxEventType}
+              onChange={(e) => {
+                setOutboxEventType(e.target.value);
+                setOutboxCursorStack([]);
+                setOutboxCurrentCursor(undefined);
+              }}
+              placeholder="e.g. SECURITY_ACCOUNT_LOCKED"
+            />
           </div>
 
           {outbox?.summary && (
             <div className="flex flex-wrap gap-2 text-[11px] text-slate-600">
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Pending: <strong>{outbox.summary.counts.PENDING}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Claimed: <strong>{outbox.summary.counts.CLAIMED}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Processed: <strong>{outbox.summary.counts.PROCESSED}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Failed: <strong>{outbox.summary.counts.FAILED}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Expired Leases:{" "}
                 <strong>{outbox.summary.counts.expiredClaimedLeases}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100">
                 Oldest Pending Age:{" "}
                 <strong>
                   {formatNullableSeconds(outbox.summary.oldestPendingAgeSeconds)}
@@ -1299,9 +1265,11 @@ export function NotificationOpsSection({
               Loading outbox records...
             </div>
           ) : outbox && outbox.items.length === 0 ? (
-            <div className="py-8 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
-              No outbox records match the selected filters.
-            </div>
+            <EmptyState
+              icon={<Inbox className="h-5 w-5" />}
+              title="No outbox records match the selected filters."
+              className="rounded-xl border border-dashed border-slate-200"
+            />
           ) : outbox ? (
             <>
               <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
@@ -1320,7 +1288,7 @@ export function NotificationOpsSection({
                       <tr key={item.id} className="align-top">
                         <td className="px-3 py-2.5 whitespace-nowrap">
                           <span
-                            className={`inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${getToneBadgeClasses(
+                            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${getToneBadgeClasses(
                               getOutboxStatusTone(item.status),
                             )}`}
                           >
@@ -1458,14 +1426,14 @@ export function NotificationOpsSection({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${getToneBadgeClasses(
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${getToneBadgeClasses(
                       retention.enabled ? "healthy" : "disabled",
                     )}`}
                   >
                     {retention.enabled ? "RETENTION ENABLED" : "DISABLED"}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${getToneBadgeClasses(
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${getToneBadgeClasses(
                       formatRetentionExecutionStatus(
                         retention.execution?.lastExecutionStatus,
                       ).tone,
@@ -1537,7 +1505,7 @@ export function NotificationOpsSection({
                         Remaining Eligible Backlog
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getToneBadgeClasses(
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${getToneBadgeClasses(
                           formatRetentionBacklogFlag(
                             retention.remainingBacklog.anyEligibleBacklog,
                           ).tone,
@@ -1681,7 +1649,7 @@ export function NotificationOpsSection({
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getToneBadgeClasses(
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${getToneBadgeClasses(
                                 getEventSeverityTone(evt.severity),
                               )}`}
                             >
