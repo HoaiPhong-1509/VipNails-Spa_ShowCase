@@ -159,4 +159,4 @@ Dùng cho mục đích portfolio/đánh giá. Tên thương hiệu và nhận di
 
 ## Giao diện hệ thống
 
-Appointment page ![Booking](docs/images/booking-ui.png) Check in page ![Kiosk](docs/images/kiosk-checkin.png) Notification admin page ![Admin](docs/images/notifications-admin.png) Dashboard page ![Admin](docs/images/dashboard-admin.png) Appointment admin page ![Admin](docs/images/appointments-admin.png)
+Appointment page ![Booking](docs/images/booking-ui.png) Check in page ![Kiosk](docs/images/kiosk-checkin.png) Notification admin page ![Admin](docs/images/notifications-admin.png) Dashboard page ![Admin](docs/images/dashboard-admin.png) Appointment admin page ![Admin](docs/images/appointments-admin.png) Home page ![Home](docs/images/Home.png)
