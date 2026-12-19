@@ -1,145 +1,127 @@
-# VIP NAILS & SPA — Automated Testing Strategy & Architecture
+# VIP NAILS & SPA — Chiến lược & Kiến trúc Kiểm thử Tự động
 
-> **Technical Reference Document**  
-> Comprehensive guide to automated test suites, concurrency stress testing, fail-closed database isolation, and test runner execution.
+> **Tài liệu tham khảo kỹ thuật (Bản Tiếng Việt dành cho HR / Tech Lead)**  
+> Tổng hợp cấu trúc các bộ kiểm thử tự động, kiểm thử chịu tải đồng thời (concurrency), cơ chế cô lập DB kiểm thử fail-closed và hướng dẫn chạy test.
 
 ---
 
-## 1. Testing Philosophy & Architecture
+## 1. Triết lý & Kiến trúc Kiểm thử
 
-Testing a high-concurrency booking platform requires more than isolated unit tests. The test architecture is structured into two distinct layers:
-1. **Isolated Unit Tests:** Validate utility algorithms (date manipulation, NANP phone normalization), service business logic, authentication guards, and data transfer object (DTO) validation pipes without external infrastructure dependencies.
-2. **End-to-End (E2E) & Concurrency Tests:** Validate full NestJS module graphs, Prisma transactions, database row locks (`SELECT ... FOR UPDATE`), idempotency key uniqueness, and HTTP cookie exchanges against a dedicated, isolated PostgreSQL test container.
+Với một hệ thống đặt lịch có khả năng nhận nhiều request đồng thời, kiểm thử không chỉ dừng ở unit test đơn lẻ mà chia làm 2 tầng rõ ràng:
+1. **Unit Test cô lập:** Kiểm chứng thuật toán xử lý ngày/múi giờ, chuẩn hóa số điện thoại NANP, nghiệp vụ service, guard xác thực, DTO validation và các bất biến giao diện/SEO mà không cần hạ tầng ngoài.
+2. **End-to-End (E2E) & Concurrency Test:** Kiểm chứng toàn bộ module graph NestJS, Prisma transaction, khóa dòng (`SELECT ... FOR UPDATE`), unique idempotency key và cookie/CSRF trên container PostgreSQL test riêng biệt.
 
 ```mermaid
 flowchart TD
-    subgraph TestSuites["Automated Test Suites"]
-        UnitBackend["Backend Unit Tests\n(60+ spec files)"]
-        UnitFrontend["Frontend Unit Tests\n(17 mjs files)"]
-        E2EBackend["Backend E2E Suites\n(7 e2e-spec files)"]
+    subgraph TestSuites["Các bộ kiểm thử tự động"]
+        UnitBackend["Backend Unit & Integration Tests\n(64 file spec Jest)"]
+        UnitFrontend["Frontend Unit & Contract Tests\n(21 file *.test.mjs)"]
+        E2EBackend["Backend E2E Suites\n(7 file e2e-spec)"]
     end
 
-    subgraph GuardsAndLaunchers["Fail-Closed Execution Perimeter"]
+    subgraph GuardsAndLaunchers["Vành đai thực thi Fail-Closed"]
         JestLauncher["backend/run-e2e.js\n(Preflight Guard)"]
-        DBGuard["test-database-guard.ts\n(beforeAll Hook)"]
+        DBGuard["test-database-guard.ts\n(Hook beforeAll)"]
         PushLauncher["backend/run-db-push.js\n(Schema Push Launcher)"]
     end
 
-    subgraph IsolatedEnvironment["Isolated Test Infrastructure"]
+    subgraph IsolatedEnvironment["Hạ tầng Test cô lập"]
         LocalDB[("PostgreSQL 16 (127.0.0.1:5432)\nDatabase: vipnails_test")]
     end
 
     E2EBackend --> JestLauncher
-    JestLauncher -->|Preflight Pass| DBGuard
+    JestLauncher -->|Đạt preflight| DBGuard
     DBGuard --> LocalDB
     PushLauncher --> LocalDB
 ```
 
 ---
 
-## 2. Test Suites Inventory & Coverage
+## 2. Danh mục các bộ kiểm thử
 
-### A. Backend Unit Test Specs (`backend/src/**/*.spec.ts`)
-| Test File | Target Subject | Key Scenarios Verified |
+### A. Backend Unit & Integration Tests (`backend/src/**/*.spec.ts` — 64 suite)
+| Nhóm / File test | Đối tượng kiểm thử | Kịch bản chính được xác minh |
 |---|---|---|
-| `utils/phone.util.spec.ts` | `normalizePhone()` | 10-digit unformatted, formatted with hyphens/parentheses, 11-digit leading with 1, NANP reserved fictional numbers (`202-555-0199`), and invalid fallback. |
-| `utils/date.util.spec.ts` | Timezone & Date Utils | Timezone conversion, business date formatting, daylight saving transitions in `America/New_York`. |
-| `utils/test-database-guard.spec.ts` | `TestDatabaseGuard` | Comprehensive fail-closed URL parsing, rejection of remote hosts, non-test DB names, URL sanitization, and port boundary validation. |
-| `auth/auth.service.spec.ts` | `AuthService` | Argon2id verification, session token issuance, SHA-256 token hashing, progressive account lockout after failed attempts. |
-| `auth/google-auth.service.spec.ts` | `GoogleAuthService` | State token signature validation, timestamp expiry, ID token verification, mapping Google Subject ID (`sub`) to internal roles. |
-| `common/guards/csrf.guard.spec.ts` | `CsrfGuard` | Bypassing safe methods (`GET`, `HEAD`), validating `Origin` and `Referer` headers against `APP_ORIGIN`, rejecting forged origins. |
-| `appointments/appointments.service.spec.ts` | `AppointmentsService` | Single-guest and multi-guest booking duration aggregation, pricing calculations, capacity limits. |
-| `kiosk/kiosk.service.spec.ts` | `KioskService` | Walk-in check-in, duplicate ticket prevention within the same calendar business date, event dispatching to admin queues. |
-| `admin-users/admin-users.service.spec.ts` | `AdminUsersService` | Protected root accounts, role changes, deactivation side effects, security notification emission. |
-| `notifications/**/*.spec.ts` | Notification domain | Outbox leasing/retries, event fan-out, preference routing, Web Push payload validation, SMTP escalation, retention sweeps, SSE delivery. |
-| `media/media.service.spec.ts` | `MediaService` | Upload validation, concurrency-safe writes, orphan cleanup, free-space guard. |
-| `monitoring/monitoring.service.spec.ts` | `MonitoringService` | Health aggregation, backup status parsing, worker telemetry, internal system-event ingestion. |
-| `policies/policies.spec.ts`, `policies/consent-evidence.spec.ts` | Policy archive | SHA-256 integrity of versioned legal documents and consent evidence chains. |
-| `operational-events/**/*.spec.ts` | Realtime events | SSE connection registry, event serialization, admin activity broadcasting. |
+| `utils/phone.util.spec.ts` | `normalizePhone()` | Chuẩn hóa SĐT 10/11 số, ký tự dấu gạch/ngoặc, số mẫu dự phòng NANP và xử lý giá trị lỗi. |
+| `utils/date.util.spec.ts` | Tiện ích ngày & múi giờ | Chuyển đổi múi giờ, format business date, chuyển giờ mùa hè (DST) theo `America/New_York`. |
+| `utils/test-database-guard.spec.ts` | `TestDatabaseGuard` | Chặn host từ xa, sai tên DB, ẩn mật khẩu trong log lỗi và kiểm tra cổng. |
+| `auth/auth.service.spec.ts` | `AuthService` | Xác minh Argon2id, cấp session token, băm SHA-256 và khóa tài khoản lũy tiến khi nhập sai. |
+| `auth/google-auth.service.spec.ts` | `GoogleAuthService` | Xác thực state token, TTL, ID token và ánh xạ Google Subject ID (`sub`) sang vai trò. |
+| `common/guards/csrf.guard.spec.ts` | `CsrfGuard` | Bỏ qua phương thức an toàn (`GET`, `HEAD`), đối chiếu `Origin`/`Referer` với `APP_ORIGIN`. |
+| `appointments/appointments.service.spec.ts` | `AppointmentsService` | Đặt lịch đơn/đa khách, giới hạn sức chứa, thống kê dashboard theo `7d / 30d / 90d`, enrich tên dịch vụ kèm category/variant và tách `serviceDuration` / `bufferMinutes`. |
+| `kiosk/kiosk.service.spec.ts` | `KioskService` | Check-in walk-in, chống tạo ticket trùng trong cùng ngày kinh doanh, phát sự kiện realtime. |
+| `admin-users/admin-users.service.spec.ts` | `AdminUsersService` | Bảo vệ tài khoản root, phân quyền đổi vai trò, thu hồi session khi vô hiệu hóa. |
+| `notifications/**/*.spec.ts` | Miền Thông báo | Outbox lease/retry, fan-out người nhận, Web Push, cảnh báo SMTP, retention, SSE, enrich chi tiết lịch hẹn. |
+| `media/media.service.spec.ts` | `MediaService` | Kiểm duyệt upload, smart-crop Hero `16:5` bằng `sharp`, advisory lock kích hoạt Hero/About, unhide về Gallery, xoay vòng 3 slot trang chủ. |
+| `monitoring/monitoring.service.spec.ts` | `MonitoringService` | Tổng hợp health check, trạng thái sao lưu, thông số worker và tiếp nhận system event. |
+| `policies/policies.spec.ts`, `consent-evidence.spec.ts` | Kho chính sách | Kiểm tra toàn vẹn SHA-256 tài liệu pháp lý và chuỗi bằng chứng đồng ý. |
+| `operational-events/**/*.spec.ts` | Sự kiện realtime | Đăng ký kết nối SSE, tuần tự hóa sự kiện và phát sóng tới Admin. |
 
-### B. Backend E2E Test Suites (`backend/test/*.e2e-spec.ts`)
-| Test File | Test Category | Concurrency & Boundary Scenarios Verified |
+### B. Backend E2E Tests (`backend/test/*.e2e-spec.ts` — 7 suite)
+| File test | Nhóm kiểm thử | Kịch bản chính |
 |---|---|---|
-| `concurrency.e2e-spec.ts` | Concurrency & Idempotency | Fires concurrent HTTP booking requests via `Promise.all` targeting the same slot. Asserts that exactly the capacity limit receives `201 Created` while exceeding requests receive `409 Conflict`. Verifies idempotency replay returns matching appointments without duplicates. |
-| `booking-domain.e2e-spec.ts` | Domain Business Rules | Multi-guest booking creation, service duration aggregation, customer upsert by phone, immutable service snapshot creation. |
-| `roles-guard.e2e-spec.ts` | RBAC Access Control | Asserts `401 Unauthorized` for unauthenticated calls; asserts `200 OK` for `SUPER_ADMIN` and `ADMIN`; asserts `403 Forbidden` for `MANAGER` on sensitive business settings endpoints. |
-| `throttler.e2e-spec.ts` | Rate Limiting | Repeated rapid requests to login endpoints trigger `429 Too Many Requests` after exceeding configured window thresholds. |
-| `admin-users.e2e-spec.ts` | Admin user lifecycle | SUPER_ADMIN-only creation/update/delete, protected root account invariants. |
-| `media-concurrency.e2e-spec.ts` | Media storage | Concurrent uploads, path collision prevention, cleanup on failure. |
-| `final-service-audit.e2e-spec.ts` | Full-domain audit | Cross-module booking, check-in, and settings consistency checks. |
+| `concurrency.e2e-spec.ts` | Đồng thời & Idempotency | Bắn nhiều request đặt lịch song song qua `Promise.all` cùng khung giờ; xác nhận đúng số lượng trong sức chứa nhận `201`, phần dư nhận `409`; replay idempotency không tạo bản ghi trùng. |
+| `booking-domain.e2e-spec.ts` | Nghiệp vụ đặt lịch | Đa khách, cộng dồn thời lượng, upsert khách hàng theo SĐT, ảnh chụp dịch vụ bất biến. |
+| `roles-guard.e2e-spec.ts` | Phân quyền RBAC | `401` khi chưa đăng nhập, `200` cho `SUPER_ADMIN`/`ADMIN`, `403` cho `MANAGER` ở endpoint nhạy cảm. |
+| `throttler.e2e-spec.ts` | Rate limiting | Gửi request đăng nhập liên tiếp vượt ngưỡng sẽ nhận `429 Too Many Requests`. |
+| `admin-users.e2e-spec.ts` | Vòng đời admin | Tạo/sửa/xóa chỉ cho `SUPER_ADMIN`, bất biến bảo vệ tài khoản root. |
+| `media-concurrency.e2e-spec.ts` | Lưu trữ media | Upload đồng thời, chống trùng tên file, dọn file khi lỗi. |
+| `final-service-audit.e2e-spec.ts` | Kiểm toán liên module | Kiểm tra tính nhất quán giữa booking, check-in và cài đặt salon. |
 
-### C. Frontend Unit Tests (`frontend/test/*.test.mjs`)
-| Test File | Test Category | UI & Routing Scenarios Verified |
+### C. Frontend Unit & Contract Tests (`frontend/test/*.test.mjs` — 21 suite)
+| Nhóm / File test | Nhóm kiểm thử | Nội dung được xác minh |
 |---|---|---|
-| `admin-navigation.test.mjs` | Navigation Integrity | Verifies admin sidebar and mobile navigation items link to valid, registered App Router pages. |
-| `customers-page.test.mjs` | Customer Management UI | Verifies customer search, table rendering, pagination, and customer detail view route bindings. |
-| `notifications.test.mjs`, `notification-monitoring.test.mjs` | Notification UI | Bell badge, notification center, detail modal, push opt-in, and monitoring panel wiring. |
-| `monitoring-page.test.mjs`, `operational-realtime.test.mjs` | Monitoring & realtime | Health widgets, worker telemetry, and SSE client integration. |
-| `terms-and-policies.test.mjs`, `privacy-page.test.mjs`, `consent-ui.test.mjs`, `kiosk-policy-modal.test.mjs` | Legal & consent | Policy versioning, consent capture, and canonical content equivalence. |
-| `e2e-lifecycle.test.mjs`, `protected-route-auth.test.mjs`, `login-pages.test.mjs`, `login-errors.test.mjs` | Auth & lifecycle | Route protection, login flows, and end-to-end booking journeys. |
-| `accessibility.test.mjs`, `salon-timezone.test.mjs` | Accessibility & dates | Skip links, form label associations, and salon timezone rendering. |
+| `admin-navigation.test.mjs` | Điều hướng Admin | Kiểm tra menu desktop/mobile trỏ đúng route App Router hợp lệ và phân quyền vai trò. |
+| `customers-page.test.mjs` | Quản lý khách hàng | Tìm kiếm, phân trang, bảng danh sách và route chi tiết khách hàng. |
+| `notifications.test.mjs`, `notification-monitoring.test.mjs` | Giao diện Thông báo | Chuông unread, trung tâm thông báo, modal chi tiết, Web Push và monitoring. |
+| `monitoring-page.test.mjs`, `operational-realtime.test.mjs` | Giám sát & realtime | Widget sức khỏe hệ thống, kết nối SSE, giới hạn toast và thứ tự lồng Provider. |
+| `design-tokens.test.mjs`, `uiarc-integration.test.mjs` | Design system & UIArc | Nguồn sự thật duy nhất của design token, tương phản màu, cô lập vendor UIArc, chỉ import qua adapter, `ThemeSwitch` và dark mode cô lập riêng cho Admin. |
+| `booking-contact-widget.test.mjs` | Widget liên hệ nổi | Chuẩn hóa `tel:`, fallback SĐT an toàn, link Messenger, hỗ trợ `prefers-reduced-motion`, chỉ gắn ở public layout. |
+| `seo-canonical.test.mjs` | SEO & Canonical | Xác thực `SITE_ORIGIN`, canonical tương đối trên mọi route public, kiểm tra HTML/sitemap/robots sau khi build. |
+| `terms-and-policies.test.mjs`, `privacy-page.test.mjs`, `consent-ui.test.mjs`, `kiosk-policy-modal.test.mjs`, `canonical-equivalence.test.mjs` | Pháp lý & Đồng ý | Phiên bản chính sách, checkbox đồng ý bắt buộc và đối chiếu toàn văn bản với archive backend. |
+| `e2e-lifecycle.test.mjs`, `protected-route-auth.test.mjs`, `login-pages.test.mjs`, `login-errors.test.mjs` | Xác thực & Vòng đời | Bảo vệ route, luồng đăng nhập, xử lý thông báo lỗi. |
+| `accessibility.test.mjs`, `salon-timezone.test.mjs` | Trợ năng & Múi giờ | Skip link, liên kết `label`/`input`, hiển thị đúng múi giờ salon. |
 
 ---
 
-## 3. Fail-Closed Test Database Guard Architecture
+## 3. Hàng rào bảo vệ DB kiểm thử (Fail-Closed)
 
-The platform enforces that tests **never** execute against production or persistent staging environments:
-
-### Guard Implementation: `backend/test/helpers/test-database-guard.ts`
-Before any test suite compiles the NestJS testing module or establishes a Prisma connection, the `beforeAll()` hook executes `assertSafeTestDatabaseUrl()`:
-```typescript
-beforeAll(async () => {
-  // Fail-closed: Strictly validate database URL before connection
-  assertSafeTestDatabaseUrl(process.env.DATABASE_URL, 'concurrency.e2e-spec');
-  ...
-```
-
-### Invariants Enforced:
-1. **Protocol:** Must strictly be `postgresql:` or `postgres:`.
-2. **Host Allowlist:** Strictly confined to loopback: `localhost`, `127.0.0.1`, `::1`, `[::1]`. Any public IP, cloud hostname (e.g. AWS RDS, Supabase, Neon), or remote server is rejected immediately with `TestDatabaseSecurityError`.
-3. **Database Name:** In Showcase mode, the database name must be strictly and exactly `vipnails_test`.
-4. **URL Masking:** Error messages sanitize credentials via `sanitizeUrl()`, ensuring passwords are never logged to console or test output.
+`backend/test/helpers/test-database-guard.ts` và `backend/run-e2e.js` đảm bảo mọi bộ test **không bao giờ** chạy nhầm vào DB staging hoặc production:
+1. Chỉ chấp nhận giao thức `postgresql:` / `postgres:`.
+2. Chỉ chấp nhận host loopback: `localhost`, `127.0.0.1`, `::1`, `[::1]`.
+3. Tên database phải đúng chính xác `vipnails_test`.
+4. `run-db-push.js` khóa cứng schema `backend/prisma/schema.prisma` và cấm mọi flag xóa dữ liệu (`--force-reset`, `--accept-data-loss`).
 
 ---
 
-## 4. Safe E2E Launcher (`backend/run-e2e.js`)
+## 4. Hướng dẫn chạy kiểm thử
 
-Direct execution of test runners can accidentally inherit ambient shell environment variables. The Showcase E2E launcher (`backend/run-e2e.js`) establishes a secure execution boundary:
-
-1. **Preflight Gate:** Validates the target database URL before child processes are spawned. If the URL is missing, invalid, or targets an unauthorized host, the runner logs an error and exits immediately (`process.exit(1)`).
-2. **Environment Synchronization:** Overwrites both `process.env.DATABASE_URL` and `process.env.TEST_DATABASE_URL` with the validated URL string, ensuring Prisma Client and test hooks connect to the exact same database.
-3. **CWD Locking:** Locks the child process working directory to `backend/`, preventing misresolved configuration paths.
-4. **No Destructive Operations:** The launcher does **not** run `prisma migrate deploy` or `prisma db push` automatically. Database schema synchronization is an independent schema-changing operation restricted strictly to `vipnails_test` on localhost, explicitly invoked via `npm run db:push` (`backend/run-db-push.js`). The push launcher operates with fixed arguments pinning `backend/prisma/schema.prisma` and strictly prohibits data-loss override flags (`--force-reset`, `--accept-data-loss`).
-
----
-
-## 5. Test Execution Guide
-
-### Running Backend Unit Tests
+### Backend Unit Tests
 ```bash
 cd backend
+npx tsc --noEmit && npm run build
 npm test
 ```
 
-### Running Backend E2E Concurrency & RBAC Suites
+### Backend E2E Tests (cần container PostgreSQL test)
 ```bash
-# Ensure local test database is running:
-# docker compose -f infrastructure/docker-compose.example.yml up -d
-
+docker compose --project-name vipnails-showcase -f infrastructure/docker-compose.example.yml up -d postgres
 cd backend
 npm run test:e2e
 ```
 
-### Running Frontend Tests
+### Frontend Build & Unit Tests
 ```bash
 cd frontend
+npx tsc --noEmit && npm run build
 npm test
 ```
 
 ---
 
-## 6. Runtime Verification Notice
+## 5. Trạng thái xác minh gần nhất
 
 > [!NOTE]
-> All test files, guards, launchers, and scripts documented herein exist physically in the repository and have been statically verified for syntax, import resolution, and logic consistency. Formal runtime compilation and execution of all test suites against a live container will be conducted during Phase 6.
-
+> Kết quả kiểm tra thực tế trên bản Showcase (sau đợt đồng bộ UIArc, Admin Dark Mode, Business Overview `7d / 30d / 90d` và Media `16:5` smart-crop):
+> - **Backend:** `tsc --noEmit` & `nest build` đạt; Jest unit test đạt **58/64 suites (902 tests passed, 6 integration suites / 39 tests skipped do không bật DB live, 0 failed)**.
+> - **Frontend:** `tsc --noEmit` & production build chế độ Vercel (`VERCEL=1`, `37/37` routes) đạt; Node test runner đạt **192/192 tests passed (0 failed, 0 skipped)** bao gồm kiểm tra rendered canonical HTML, `sitemap.xml` và `robots.txt`.

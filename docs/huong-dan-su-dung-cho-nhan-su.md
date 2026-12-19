@@ -10,14 +10,15 @@
 ## MỤC LỤC
 1. [Giới thiệu tổng quan hệ thống](#1-giới-thiệu-tổng-quan-hệ-thống)
 2. [Đăng nhập và phân quyền sử dụng](#2-đăng-nhập-và-phân-quyền-sử-dụng)
-3. [Hướng dẫn xem và quản lý lịch hẹn (Appointments)](#3-hướng-dẫn-xem-và-quản-lý-lịch-hẹn-appointments)
-4. [Hướng dẫn tra cứu và quản lý thông tin khách hàng (Customers)](#4-hướng-dẫn-tra-cứu-và-quản-lý-thông-tin-khách-hàng-customers)
-5. [Hướng dẫn điểm danh (Check-in) và thiết bị tự phục vụ (Kiosk)](#5-hướng-dẫn-điểm-danh-check-in-và-thiết-bị-tự-phục-vụ-kiosk)
-6. [Hướng dẫn tra cứu danh mục dịch vụ (Services)](#6-hướng-dẫn-tra-cứu-danh-mục-dịch-vụ-services)
-7. [Bảng xử lý các tình huống thường gặp](#7-bảng-xử-lý-các-tình-huống-thường-gặp)
-8. [Quy định an toàn và bảo mật thông tin dành cho nhân viên](#8-quy-định-an-toàn-và-bảo-mật-thông-tin-dành-cho-nhân-viên)
-9. [Bảng thuật ngữ Anh — Việt](#9-bảng-thuật-ngữ-anh--việt)
-10. [Câu hỏi thường gặp (FAQ)](#10-câu-hỏi-thường-gặp-faq)
+3. [Hướng dẫn đọc trang Tổng quan kinh doanh (Business Overview)](#3-hướng-dẫn-đọc-trang-tổng-quan-kinh-doanh-business-overview)
+4. [Hướng dẫn xem và quản lý lịch hẹn (Appointments)](#4-hướng-dẫn-xem-và-quản-lý-lịch-hẹn-appointments)
+5. [Hướng dẫn tra cứu và quản lý thông tin khách hàng (Customers)](#5-hướng-dẫn-tra-cứu-và-quản-lý-thông-tin-khách-hàng-customers)
+6. [Hướng dẫn điểm danh (Check-in) và thiết bị tự phục vụ (Kiosk)](#6-hướng-dẫn-điểm-danh-check-in-và-thiết-bị-tự-phục-vụ-kiosk)
+7. [Hướng dẫn tra cứu danh mục dịch vụ (Services)](#7-hướng-dẫn-tra-cứu-danh-mục-dịch-vụ-services)
+8. [Bảng xử lý các tình huống thường gặp](#8-bảng-xử-lý-các-tình-huống-thường-gặp)
+9. [Quy định an toàn và bảo mật thông tin dành cho nhân viên](#9-quy-định-an-toàn-và-bảo-mật-thông-tin-dành-cho-nhân-viên)
+10. [Bảng thuật ngữ Anh — Việt](#10-bảng-thuật-ngữ-anh--việt)
+11. [Câu hỏi thường gặp (FAQ)](#11-câu-hỏi-thường-gặp-faq)
 
 ---
 
@@ -92,9 +93,39 @@ flowchart TD
 
 ---
 
-## 3. Hướng dẫn xem và quản lý lịch hẹn (Appointments)
+## 3. Hướng dẫn đọc trang Tổng quan kinh doanh (Business Overview)
 
-### 3.1 Truy cập và tìm kiếm lịch hẹn
+Sau khi đăng nhập cổng quản trị (`/admin`), nhân viên và quản lý sẽ thấy màn hình **Business Overview** hiển thị các chỉ số hoạt động theo khung thời gian **`7 days`**, **`30 days`** (mặc định) hoặc **`90 days`**. Ở thanh trên cùng của khu vực Admin cũng có nút chuyển đổi giao diện Sáng / Tối (**Light / Dark mode**) giúp dễ quan sát khi làm việc lâu.
+
+### 3.1 Cách hệ thống xác định khung ngày báo cáo
+- Hệ thống lấy **múi giờ salon** được cấu hình trong `Business Settings` (`BusinessSettings.timezone`, mặc định `America/New_York`).
+- Khoảng thời gian báo cáo luôn được tính theo **ngày hẹn (`startAt`)** từ `00:00:00` của `(số ngày - 1)` ngày trước đến **`23:59:59.999` của ngày HÔM NAY theo múi giờ salon** (hiển thị ngay dưới tiêu đề *Business Overview*).
+- Phần trăm tăng/giảm (`+X%` / `-X%`) được so sánh với **kỳ trước liền kề có cùng độ dài** (`vs previous 7 / 30 / 90 days`).
+
+### 3.2 Quy tắc tính cho từng thẻ KPI và biểu đồ
+
+| Thành phần trên Business Overview | Trạng thái lịch hẹn được tính | Ghi chú |
+|---|---|---|
+| **Appointments** | **Tất cả trạng thái** (`PENDING`, `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `NO_SHOW`) | Đếm tổng số cuộc hẹn có `startAt` nằm trong khung ngày báo cáo. |
+| **Revenue** | **Mọi trạng thái TRỪ `CANCELLED` và `NO_SHOW`** | Cộng tổng `totalPrice` của khách trong lịch hẹn. **Không** bắt buộc lịch phải ở trạng thái `COMPLETED`. |
+| **Completed** | **Chỉ** `COMPLETED` | Đếm số lịch hẹn đã hoàn thành trong khung ngày báo cáo. |
+| **Completion rate** | `Completed / Appointments × 100%` | Làm tròn 1 chữ số thập phân. |
+| **Daily revenue** (biểu đồ đường) | **Mọi trạng thái TRỪ `CANCELLED` và `NO_SHOW`** | Gom doanh thu theo từng ngày dương lịch của salon và vẽ đường so sánh kỳ trước. |
+| **Service categories** (biểu đồ tròn) | **Mọi trạng thái TRỪ `CANCELLED` và `NO_SHOW`** | Phân bổ số lượng dịch vụ đã đặt theo danh mục (`category`). |
+| **Recent appointments** (bảng dưới cùng) | **Tất cả trạng thái** | Hiển thị tối đa 10 lịch hẹn gần nhất nằm trong khung ngày báo cáo; bấm vào từng dòng để mở modal chi tiết. |
+
+> [!IMPORTANT]
+> **Vì sao lịch hẹn mới tạo (hoặc đã bấm `Completed`) có thể chưa hiện trên Business Overview?**  
+> Đây là **thiết kế ghi nhận báo cáo theo ngày phục vụ (`startAt`)**, không phải lỗi hệ thống:
+> 1. Nếu lịch hẹn được đặt cho **ngày mai hoặc ngày trong tương lai** (so với ngày hôm nay theo múi giờ salon), bản ghi đó sẽ **hiện ngay tại `/admin/appointments`** nhưng **chưa được tính vào Business Overview** kể cả khi bạn bấm chuyển sang `COMPLETED` sớm. Khi bước sang đúng ngày `startAt`, chỉ số trên Overview sẽ tự động ghi nhận.
+> 2. Nếu bạn thử nghiệm ở Việt Nam (`UTC+7`) trong khi múi giờ salon là `America/New_York` (`UTC-5`), buổi sáng ở Việt Nam có thể vẫn là ngày hôm trước tại salon — lịch đặt theo ngày VN có thể rơi vào "ngày mai" của salon.
+> 3. Nếu mở sẵn tab Business Overview ở cửa sổ khác trong lúc tạo lịch bằng modal Admin (`createAdminAppointment`), hãy bấm nút **Refresh** ở góc trên bên phải trang Business Overview để cập nhật lại dữ liệu mới nhất (sự kiện tự động làm mới realtime hiện kích hoạt trực tiếp cho luồng khách đặt online và check-in tại quầy).
+
+---
+
+## 4. Hướng dẫn xem và quản lý lịch hẹn (Appointments)
+
+### 4.1 Truy cập và tìm kiếm lịch hẹn
 Lễ tân và Quản lý truy cập mục **Workspace → Appointments** trên thanh điều hướng bên trái.
 
 Các công cụ hỗ trợ trên giao diện:
@@ -102,7 +133,7 @@ Các công cụ hỗ trợ trên giao diện:
 - **Bộ lọc ngày:** Xem lịch hẹn của hôm nay, ngày mai hoặc chọn một khoảng ngày cụ thể trên lịch.
 - **Bộ lọc trạng thái:** Lọc theo các trạng thái (Chờ xác nhận, Đã xác nhận, Đã hoàn thành, v.v.).
 
-### 3.2 Các thông tin hiển thị trên mỗi lịch hẹn
+### 4.2 Các thông tin hiển thị trên mỗi lịch hẹn
 Khi bấm vào xem chi tiết một cuộc hẹn, nhân viên sẽ thấy:
 1. **Thông tin khách hàng:** Họ và tên, số điện thoại liên lạc.
 2. **Quy mô nhóm (`Party Size`):** Số lượng khách đi cùng trong cuộc hẹn (ví dụ: nhóm 1 người, 2 người hoặc 3 người).
@@ -111,7 +142,7 @@ Khi bấm vào xem chi tiết một cuộc hẹn, nhân viên sẽ thấy:
 5. **Ghi chú của khách (`Notes`):** Yêu cầu đặc biệt của khách hàng (ví dụ: làm móng dịp đặc biệt, yêu cầu thợ quen).
 6. **Nguồn đặt hẹn:** `ONLINE` (Khách tự đặt qua trang web) hoặc `WALK_IN` (Khách đến trực tiếp salon).
 
-### 3.3 Quy tắc chuyển đổi trạng thái lịch hẹn (State Transitions)
+### 4.3 Quy tắc chuyển đổi trạng thái lịch hẹn (State Transitions)
 Hệ thống thiết lập máy trạng thái nghiêm ngặt để đảm bảo tính toàn vẹn dữ liệu:
 
 ```mermaid
@@ -145,9 +176,9 @@ flowchart TD
 
 ---
 
-## 4. Hướng dẫn tra cứu và quản lý thông tin khách hàng (Customers)
+## 5. Hướng dẫn tra cứu và quản lý thông tin khách hàng (Customers)
 
-### 4.1 Danh sách khách hàng (`/admin/customers`)
+### 5.1 Danh sách khách hàng (`/admin/customers`)
 Mục **Customers → Customer List** hiển thị danh bạ toàn bộ khách hàng từng sử dụng dịch vụ của salon:
 - **Tìm kiếm:** Gõ tên hoặc số điện thoại (hệ thống tự động lọc không phân biệt chữ hoa hay chữ thường).
 - **Phân loại khách hàng tự động:**
@@ -156,7 +187,7 @@ Mục **Customers → Customer List** hiển thị danh bạ toàn bộ khách h
   *(Lưu ý: Tiêu chí này là chỉ số thống kê kỹ thuật dựa trên tần suất ghé thăm, không thay thế cho chính sách thành viên hoặc chương trình tri ân do chủ salon ban hành).*
 - **Tổng quan nhanh:** Số lần đã đến, ngày ghé thăm gần nhất và cuộc hẹn tiếp theo (nếu có).
 
-### 4.2 Xem chi tiết hồ sơ khách hàng (`/admin/customers/[id]`)
+### 5.2 Xem chi tiết hồ sơ khách hàng (`/admin/customers/[id]`)
 Khi bấm vào tên khách hàng, giao diện hiển thị 3 phần rõ rệt:
 1. **Thống kê hoạt động:**
    - Tổng số cuộc hẹn đã đặt.
@@ -169,7 +200,7 @@ Khi bấm vào tên khách hàng, giao diện hiển thị 3 phần rõ rệt:
 3. **Lịch sử nhận quà / ưu đãi (`Reward Claims`):**
    - Ghi nhận các phần quà tri ân hoặc mã ưu đãi khách hàng đã mở khóa khi điểm danh tại Kiosk.
 
-### 4.3 Chỉnh sửa thông tin khách hàng
+### 5.3 Chỉnh sửa thông tin khách hàng
 Nhân viên được phép cập nhật thông tin khi khách có yêu cầu đổi số điện thoại hoặc cập nhật lại tên:
 - Bấm vào biểu tượng cây bút **"Chỉnh sửa"** cạnh tên khách hàng.
 - Cập nhật Họ, Tên và Số điện thoại mới.
@@ -177,9 +208,9 @@ Nhân viên được phép cập nhật thông tin khi khách có yêu cầu đ�
 
 ---
 
-## 5. Hướng dẫn điểm danh (Check-in) và thiết bị tự phục vụ (Kiosk)
+## 6. Hướng dẫn điểm danh (Check-in) và thiết bị tự phục vụ (Kiosk)
 
-### 5.1 Khách hàng tự check-in tại máy Kiosk đặt tại cửa (`/checkin`)
+### 6.1 Khách hàng tự check-in tại máy Kiosk đặt tại cửa (`/checkin`)
 Thiết bị máy tính bảng Kiosk được đặt cố định tại quầy để khách hàng tự thao tác nhanh:
 1. **Bước 1 — Màn hình chào mừng:** Khách chạm vào màn hình để bắt đầu.
 2. **Bước 2 — Nhập số điện thoại:** Khách bấm số điện thoại cá nhân trên bàn phím số cảm ứng.
@@ -195,7 +226,7 @@ Thiết bị máy tính bảng Kiosk được đặt cố định tại quầy �
 > **Chống điểm danh trùng lặp trong ngày (Business Date Rule):**  
 > Cơ sở dữ liệu salon áp dụng ràng buộc duy nhất theo ngày kinh doanh địa phương (`customerId + checkInBusinessDate`). Nếu cùng một khách hàng bấm số điện thoại lần thứ hai trong cùng một ngày, Kiosk sẽ hiển thị thông báo khách đã được ghi nhận trước đó và không tạo thêm lượt trùng.
 
-### 5.2 Lễ tân theo dõi lượt Check-in tại quầy (`/admin/check-in`)
+### 6.2 Lễ tân theo dõi lượt Check-in tại quầy (`/admin/check-in`)
 Trên máy tính làm việc của lễ tân, màn hình **Check-in Dashboard** cập nhật liên tục:
 - **4 Thẻ thống kê hôm nay:**
   - Tổng số lượt khách đã check-in (`Total Check-Ins`).
@@ -204,7 +235,7 @@ Trên máy tính làm việc của lễ tân, màn hình **Check-in Dashboard** 
   - Tổng số lượng khách thực tế (`Total Guests`).
 - **Danh sách xếp hàng:** Hiển thị thời gian khách bấm máy, dịch vụ yêu cầu và số lượng người đi cùng để lễ tân sắp xếp bàn và gọi thợ phù hợp.
 
-### 5.3 Cấp mã thiết lập cho máy Kiosk (Dành cho Quản lý / Admin)
+### 6.3 Cấp mã thiết lập cho máy Kiosk (Dành cho Quản lý / Admin)
 Khi salon trang bị thêm máy tính bảng mới hoặc máy Kiosk bị khởi động lại mất kết nối:
 1. Người quản lý (vai trò `ADMIN` hoặc `SUPER_ADMIN`) đăng nhập cổng quản trị, truy cập mục **Operations → Kiosk**.
 2. Nhấn nút **"Generate Setup Code"** trên màn hình để nhận mã kích hoạt gồm **6 chữ số**.
@@ -216,7 +247,7 @@ Khi salon trang bị thêm máy tính bảng mới hoặc máy Kiosk bị khởi
 
 ---
 
-## 6. Hướng dẫn tra cứu danh mục dịch vụ (Services)
+## 7. Hướng dẫn tra cứu danh mục dịch vụ (Services)
 
 Nhân viên truy cập mục **Business → Services** để tra cứu thông tin phục vụ khách hàng:
 - **Danh mục dịch vụ (`Category`):** Các nhóm dịch vụ chính (ví dụ: *Manicure, Pedicure, Dipping Powder, Acrylic Nails, Gel Extensions, Waxing*).
@@ -232,7 +263,7 @@ Nhân viên truy cập mục **Business → Services** để tra cứu thông ti
 
 ---
 
-## 7. Bảng xử lý các tình huống thường gặp
+## 8. Bảng xử lý các tình huống thường gặp
 
 Dưới đây là cẩm nang xử lý nhanh các tình huống thực tế tại salon dành cho nhân sự và lễ tân:
 
@@ -245,10 +276,11 @@ Dưới đây là cẩm nang xử lý nhanh các tình huống thực tế tại
 | **Khách tự bấm số tại Kiosk nhưng máy báo "Already checked in"** | Khách đã bấm số điện thoại check-in trước đó trong cùng ngày. | Giải thích nhã nhặn với khách rằng hệ thống đã ghi nhận tên khách vào hàng đợi hôm nay rồi, mời khách ngồi ghế chờ lễ tân sắp xếp thợ. |
 | **Khách gọi điện muốn hủy lịch hẹn** | Khách bận việc đột xuất. | Mở chi tiết cuộc hẹn của khách, chuyển trạng thái từ `CONFIRMED` sang `CANCELLED`. Ghi chú lý do vào ô Notes nếu cần. Không tìm cách xóa cuộc hẹn. |
 | **Máy tính bảng Kiosk hiện màn hình "Thiết bị chưa được kích hoạt"** | Phiên kết nối của Kiosk bị hết hạn hoặc thiết bị bị thu hồi trên máy chủ. | Báo Quản lý salon vào mục `/admin/kiosk` bấm *Generate Setup Code* (mã 6 chữ số có hiệu lực 15 phút) và nhập lại mã trên máy tính bảng. |
+| **Tạo lịch hẹn mới (đã thấy ở `/admin/appointments`) nhưng Business Overview không tăng số** | Lịch hẹn có `startAt` nằm ở **ngày tương lai** theo múi giờ salon (`BusinessSettings.timezone`), hoặc tab Overview mở sẵn chưa bấm Refresh. | Kiểm tra dòng khoảng ngày hiển thị dưới tiêu đề *Business Overview*. Nếu muốn test thấy số liệu nhảy ngay, tạo lịch hẹn vào **đúng ngày hôm nay theo múi giờ salon** rồi bấm nút **Refresh** trên trang Overview. |
 
 ---
 
-## 8. Quy định an toàn và bảo mật thông tin dành cho nhân viên
+## 9. Quy định an toàn và bảo mật thông tin dành cho nhân viên
 
 Toàn bộ nhân viên khi tiếp cận và thao tác trên phần mềm VIP NAILS & SPA cần tuân thủ các nguyên tắc bảo mật sau:
 
@@ -270,13 +302,15 @@ Toàn bộ nhân viên khi tiếp cận và thao tác trên phần mềm VIP NAI
 
 ---
 
-## 9. Bảng thuật ngữ Anh — Việt
+## 10. Bảng thuật ngữ Anh — Việt
 
 Để hỗ trợ nhân sự và nhân viên mới tiếp cận giao diện tiếng Anh một cách dễ dàng nhất, dưới đây là bảng đối chiếu thuật ngữ:
 
 | Thuật ngữ tiếng Anh trên giao diện | Nghĩa tiếng Việt chuẩn | Giải thích ứng dụng thực tế tại salon |
 |---|---|---|
-| **Dashboard** | Bảng tổng quan | Màn hình hiển thị nhanh các con số thống kê hoạt động trong ngày. |
+| **Dashboard / Business Overview** | Bảng tổng quan kinh doanh | Màn hình thống kê doanh thu, số lượng lịch hẹn và tỷ lệ hoàn thành theo cửa sổ 7 / 30 / 90 ngày tính đến hôm nay (theo múi giờ salon). |
+| **Dark Mode** | Chế độ giao diện tối | Chế độ màu nền tối riêng cho khu vực Admin, bật/tắt qua nút `ThemeSwitch` ở thanh trên cùng. |
+| **Buffer Minutes** | Thời gian đệm giữa dịch vụ | Số phút cộng thêm ngoài thời lượng thực hiện dịch vụ (`serviceDuration`) để salon chuẩn bị ghế/dụng cụ. |
 | **Appointments** | Quản lý lịch hẹn | Nơi xem danh sách các cuộc hẹn khách đã đặt trước hoặc cuộc hẹn sắp tới. |
 | **Check-in** | Điểm danh / Xác nhận đến | Ghi nhận thời điểm khách hàng đã có mặt thực tế tại salon. |
 | **Walk-in** | Khách vãng lai | Khách đến trực tiếp salon làm dịch vụ mà không đặt lịch hẹn trước qua mạng. |
@@ -291,7 +325,7 @@ Toàn bộ nhân viên khi tiếp cận và thao tác trên phần mềm VIP NAI
 
 ---
 
-## 10. Câu hỏi thường gặp (FAQ)
+## 11. Câu hỏi thường gặp (FAQ)
 
 ### Q1: Khách hàng đi theo nhóm 3 người có thể đặt chung một cuộc hẹn không?
 **Trả lời:** Có. Trang đặt lịch trực tuyến của salon hỗ trợ chức năng **Multi-guest Booking**. Khách có thể chọn `Party Size = 3`, sau đó chọn từng dịch vụ riêng biệt cho từng người (Khách 1, Khách 2, Khách 3). Hệ thống sẽ tự động tính toán tổng thời gian và kiểm tra xem salon còn đủ chỗ cho 3 khách cùng lúc hay không trước khi cho phép đặt.
@@ -307,6 +341,9 @@ Toàn bộ nhân viên khi tiếp cận và thao tác trên phần mềm VIP NAI
 
 ### Q5: Khi khách đổi số điện thoại mới thì lịch sử làm đẹp cũ có bị mất không?
 **Trả lời:** Không bị mất. Lễ tân chỉ cần mở hồ sơ khách hàng tại `/admin/customers/[id]`, bấm nút chỉnh sửa và cập nhật số điện thoại mới. Toàn bộ lịch sử các lần đến trước đây vẫn được giữ nguyên vẹn gắn liền với mã định danh của khách hàng đó.
+
+### Q6: Tôi vừa tạo một lịch hẹn mới (thậm chí đã bấm `Completed`) và thấy lịch ở `/admin/appointments`, nhưng các thẻ trên Business Overview không thay đổi?
+**Trả lời:** Business Overview chỉ tổng hợp các lịch hẹn có ngày bắt đầu (`startAt`) nằm trong cửa sổ **`7 / 30 / 90 ngày` kết thúc vào `23:59:59` hôm nay theo múi giờ salon** (`BusinessSettings.timezone`). Mọi lịch hẹn đặt cho ngày mai hoặc các ngày sau đó sẽ **chưa được cộng vào Overview** (dù đã bấm `Completed` sớm) cho đến đúng ngày phục vụ. Ngoài ra, nếu bạn mở sẵn tab Overview khi tạo lịch từ modal Admin, hãy bấm nút **Refresh** trên trang Overview để tải lại dữ liệu mới nhất.
 
 ---
 

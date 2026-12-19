@@ -1,34 +1,32 @@
-# Backend — NestJS API
+# Backend — API NestJS
 
-Backend service for the VIP Nails & Spa showcase platform. For full setup,
-architecture, and environment details, see the [root README](../README.md).
+Dịch vụ backend cho nền tảng showcase **VIP Nails & Spa**. Để xem hướng dẫn cài đặt đầy đủ, kiến trúc và biến môi trường, vui lòng xem [README gốc](../README.md).
 
-## Quick reference
+## Lệnh chạy nhanh
 
 ```bash
 npm ci
 npx prisma generate
-npm run db:push          # fail-closed launcher; local vipnails_test only
-npm run seed             # optional demo data (requires DEMO_ADMIN_PASSWORD)
-npm run start:dev        # http://localhost:3001, Swagger at /api/docs
+npm run db:push          # launcher fail-closed; chỉ cho phép local vipnails_test
+npm run seed             # dữ liệu demo tuỳ chọn (cần đặt DEMO_ADMIN_PASSWORD)
+npm run start:dev        # http://localhost:3001, Swagger tại /api/docs
 ```
 
-| Command | Description |
+| Lệnh | Mô tả |
 | --- | --- |
-| `npm run build` | Compile with `nest build` |
-| `npm run start:dev` | Watch-mode development server |
-| `npm run start:prod` | Run compiled `dist/main` |
-| `npm test` | Jest unit tests |
-| `npm run test:e2e` | E2E suites against an isolated `vipnails_test` database |
-| `npm run db:push` | Validated Prisma schema push (loopback + `vipnails_test` only) |
-| `npm run db:migrate:deploy` | Apply committed Prisma migrations |
-| `npm run seed` | Seed fictional demo data from `prisma/seed.example.ts` |
+| `npm run build` | Biên dịch bằng `nest build` |
+| `npm run start:dev` | Chạy server chế độ phát triển (watch mode) |
+| `npm run start:prod` | Chạy bản build đã biên dịch (`dist/main`) |
+| `npm test` | Chạy unit test Jest |
+| `npm run test:e2e` | Chạy E2E test trên DB cô lập `vipnails_test` |
+| `npm run db:push` | Đẩy Prisma schema đã xác thực (chỉ loopback + `vipnails_test`) |
+| `npm run db:migrate:deploy` | Áp dụng các bản Prisma migration đã commit |
+| `npm run seed` | Tạo dữ liệu mẫu giả lập từ `prisma/seed.example.ts` |
 
-## Safety guards
+## Cơ chế an toàn
 
-- `run-db-push.js` rejects remote hosts, non-`vipnails_test` databases, and any
-  caller-supplied Prisma arguments.
-- `run-e2e.js` performs a preflight check and never runs migrations automatically.
-- `src/utils/test-database-guard.ts` provides a second, in-process layer for E2E.
+- `run-db-push.js` từ chối mọi host từ xa, mọi tên database khác `vipnails_test` và mọi tham số Prisma tuỳ ý từ người dùng.
+- `run-e2e.js` kiểm tra preflight trước khi chạy Jest và không bao giờ tự chạy migration.
+- `src/utils/test-database-guard.ts` bổ sung lớp bảo vệ thứ hai ngay bên trong tiến trình E2E.
 
-All configuration is documented in the root [`.env.example`](../.env.example).
+Toàn bộ cấu hình được ghi chú tại file mẫu [`.env.example`](../.env.example) ở thư mục gốc.

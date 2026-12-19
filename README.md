@@ -1,6 +1,9 @@
 # VIP Nails & Spa — Nền tảng đặt lịch & vận hành salon
 
-Bản showcase của hệ thống salon thực tế
+Bản showcase của hệ thống salon thực tế (phục vụ đánh giá portfolio & tuyển dụng).
+
+- **Bản demo trực tuyến (Vercel):** https://vip-nails-spa-show-case-ywi6.vercel.app/
+- **Kiến trúc triển khai demo:** Frontend trên **Vercel** · Backend trên **Render** · PostgreSQL trên **Neon**
 
 Monorepo gồm backend **NestJS + Prisma/PostgreSQL** và frontend **Next.js App Router**,
 bao phủ trọn quy trình: website → đặt lịch → check-in tại quầy → quản lý hàng đợi →
@@ -10,22 +13,44 @@ dashboard vận hành & thông báo realtime.
 
 | Thành phần | Công nghệ |
 |---|---|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| Backend | NestJS 11, Prisma 6, PostgreSQL 16 |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, UIArc |
+| Backend | NestJS 11, Prisma 6, PostgreSQL 16, Sharp |
 | Thông báo | SSE, Web Push (VAPID), Nodemailer (tuỳ chọn) |
 | Kiểm thử | Jest, Supertest, Node test runner, Playwright |
 
 ## Tính năng chính
 
 - **Website & đặt lịch:** trang chủ, dịch vụ, gallery, đánh giá, liên hệ, pháp lý;
-  đặt lịch nhiều bước, chọn ngày/giờ, xác nhận idempotent.
+  widget liên hệ nổi (Messenger & điện thoại); đặt lịch nhiều bước, chọn ngày/giờ, xác nhận idempotent.
+- **Giao diện UIArc & Admin Dark Mode:** hệ thống component đồng bộ theo **UIArc**, hỗ trợ chuyển đổi
+  giao diện Sáng/Tối (`ThemeSwitch`) riêng cho khu vực Admin.
+- **Business Overview (`7d / 30d / 90d`):** 4 thẻ KPI (`Revenue`, `Appointments`, `Completed`, `Completion rate`)
+  so sánh với kỳ trước, biểu đồ doanh thu theo ngày (`Daily revenue`), biểu đồ tròn danh mục dịch vụ
+  (`Service categories`), và tách chi tiết thời lượng dịch vụ / thời gian buffer.
 - **Booking an toàn:** khóa dòng + transaction, chống trùng lịch và double-submit.
 - **Kiosk check-in:** nhập số điện thoại, cấp số thứ tự, đồng bộ realtime cho lễ tân.
-- **Admin:** lịch hẹn, khách hàng, dịch vụ/bảng giá, giờ mở cửa, thiết bị Kiosk,
-  media, tài khoản admin, giám sát hệ thống.
+- **Admin & Media:** lịch hẹn (kèm modal chi tiết), khách hàng, dịch vụ/bảng giá, giờ mở cửa,
+  thiết bị Kiosk, thư viện media (tự động smart-crop ảnh Hero tỉ lệ `16:5` bằng `sharp` kèm trình cắt ảnh),
+  tài khoản admin, giám sát hệ thống.
 - **Thông báo:** hộp thư, chuông unread, Web Push, outbox worker, retry, retention.
 - **Bảo mật:** Argon2id, session token hash, CSRF, phân quyền, rate limit, kiểm tra
   SHA-256 cho tài liệu pháp lý.
+
+## Lưu ý khi trải nghiệm bản Demo (dành cho HR & Reviewer)
+
+- **Cách tính số liệu trang Business Overview (`/admin`):**
+  Trang này là **báo cáo theo kỳ lịch sử** (`7 / 30 / 90 ngày`), lọc theo ngày hẹn (`startAt`)
+  từ `00:00:00` của `(số ngày - 1)` ngày trước đến **`23:59:59` của ngày HÔM NAY theo múi giờ salon**
+  cấu hình trong **Business Settings**.
+  - Vì vậy, lịch hẹn mới đặt cho **ngày mai hoặc ngày trong tương lai** sẽ hiển thị ngay ở
+    `/admin/appointments` nhưng **chưa được cộng vào Business Overview** (kể cả khi bấm `Completed` sớm)
+    cho đến đúng ngày phục vụ. Để kiểm tra chỉ số tăng ngay khi trải nghiệm demo, hãy tạo lịch hẹn cho
+    **hôm nay** theo múi giờ salon đang cấu hình.
+  - **Trạng thái được tính:** `Appointments` đếm **mọi trạng thái** trong kỳ; `Revenue`, `Daily revenue`
+    và `Service categories` cộng **mọi trạng thái trừ `CANCELLED` và `NO_SHOW`** (không bắt buộc `COMPLETED`);
+    riêng `Completed` và `Completion rate` chỉ tính lịch ở trạng thái **`COMPLETED`**.
+  - Nếu mở song song nhiều tab và tạo lịch hẹn mới từ giao diện Admin, hãy bấm nút **Refresh** trên trang
+    Business Overview để tải lại số liệu mới nhất.
 
 ## Cấu trúc
 

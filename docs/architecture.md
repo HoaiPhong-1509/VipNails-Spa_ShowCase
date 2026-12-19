@@ -1,29 +1,29 @@
-# VIP NAILS & SPA — System Architecture & Design Patterns
+# VIP NAILS & SPA — Kiến trúc hệ thống & Mẫu thiết kế
 
-> **Technical Reference Document**  
-> In-depth analysis of component architecture, request lifecycles, database modeling, and trade-off decisions.
-
----
-
-## 1. Architectural Philosophy & Principles
-
-VIP NAILS & SPA is engineered as a decoupled monolith monorepo. It prioritizes simplicity, operational predictability, and strong ACID guarantees over distributed system complexity.
-
-### Core Architectural Decisions:
-1. **Single Source of Truth:** The NestJS backend is the sole authority for business logic, capacity calculations, service pricing, and appointment availability. The frontend never computes or dictates availability.
-2. **Pessimistic Over Optimistic Concurrency:** High-volume booking contention during peak hours requires strict serialization rather than retry loops. We use database row locks (`SELECT ... FOR UPDATE`) to guarantee zero double-booking.
-3. **Decoupled Boundary Contracts:** Frontend and backend run in isolated runtimes and communicate strictly via HTTP REST APIs. They do not share memory or processes.
-4. **Data Integrity Over Eventual Consistency:** Key business constraints (such as daily walk-in check-in limits) are enforced at the database layer via composite unique constraints.
+> **Tài liệu tham khảo kỹ thuật (Bản Tiếng Việt dành cho HR / Tech Lead)**  
+> Phân tích chi tiết kiến trúc thành phần, vòng đời request, mô hình cơ sở dữ liệu và các quyết định đánh đổi thiết kế.
 
 ---
 
-## 2. Component Architecture & Domain Boundaries
+## 1. Triết lý kiến trúc & Nguyên tắc cốt lõi
 
-The application is decomposed into cohesive domain modules:
+VIP NAILS & SPA được thiết kế theo mô hình **monorepo monolith tách biệt (decoupled monolith)**. Hệ thống ưu tiên sự đơn giản, khả năng vận hành ổn định dễ dự đoán và đảm bảo toàn vẹn ACID thay vì đưa thêm độ phức tạp của kiến trúc phân tán.
+
+### Các quyết định kiến trúc trọng tâm:
+1. **Nguồn sự thật duy nhất (Single Source of Truth):** Backend NestJS là nơi duy nhất quyết định nghiệp vụ, tính toán sức chứa, giá dịch vụ và khung giờ trống. Frontend không bao giờ tự suy đoán hay áp đặt tình trạng còn chỗ.
+2. **Khóa bi quan thay vì lạc quan (Pessimistic Concurrency):** Khi nhiều khách đặt lịch đồng thời vào giờ cao điểm, hệ thống sử dụng khóa dòng cơ sở dữ liệu (`SELECT ... FOR UPDATE`) để tuần tự hóa kiểm tra sức chứa, đảm bảo tuyệt đối không xảy ra trùng lịch (double-booking).
+3. **Ranh giới tách biệt giữa Frontend và Backend:** Frontend (Next.js) và Backend (NestJS) chạy ở hai runtime độc lập, giao tiếp hoàn toàn qua HTTP REST API, không chia sẻ bộ nhớ hay tiến trình.
+4. **Ưu tiên toàn vẹn dữ liệu ở tầng DB:** Các ràng buộc nghiệp vụ quan trọng (như giới hạn check-in mỗi khách một lần/ngày) được khóa chặt trực tiếp bằng composite unique constraint trong PostgreSQL.
+
+---
+
+## 2. Kiến trúc thành phần & Ranh giới miền nghiệp vụ
+
+Ứng dụng được chia thành các module nghiệp vụ gắn kết:
 
 ```mermaid
 flowchart TD
-    subgraph Frontend["Frontend Layer (Next.js 16)"]
+    subgraph Frontend["Tầng Frontend (Next.js 16)"]
         PublicRouter["App Router (Public)"]
         AdminRouter["App Router (Admin)"]
         KioskRouter["App Router (Kiosk PWA)"]
@@ -35,20 +35,20 @@ flowchart TD
     end
 
     subgraph BackendCore["NestJS 11 Core API"]
-        GlobalGuards["Global Security (CsrfGuard, Throttler)"]
-        GlobalGuards --> AuthModule["AuthModule (Argon2, Google SSO, Sessions)"]
+        GlobalGuards["Bảo mật toàn cục (CsrfGuard, Throttler)"]
+        GlobalGuards --> AuthModule["AuthModule (Argon2id, Google SSO, Sessions)"]
         
-        AuthModule --> ApptModule["AppointmentsModule (Booking, Concurrency, Locking)"]
+        AuthModule --> ApptModule["AppointmentsModule (Booking, Locking, Overview)"]
         AuthModule --> KioskModule["KioskModule (Tablet Check-In, Business Date)"]
-        AuthModule --> CustModule["CustomersModule (History, CRM)"]
-        AuthModule --> SettingsModule["BusinessSettingsModule (Hours, Capacity)"]
-        AuthModule --> PolicyModule["PoliciesModule (SHA-256 Archive Auditing)"]
+        AuthModule --> CustModule["CustomersModule (Lịch sử, CRM)"]
+        AuthModule --> SettingsModule["BusinessSettingsModule (Giờ mở cửa, Sức chứa)"]
+        AuthModule --> PolicyModule["PoliciesModule (Kiểm toán SHA-256)"]
         
-        ApptModule --> EventsModule["EventsModule (Kiosk Live Dispatch)"]
+        ApptModule --> EventsModule["EventsModule (Realtime Kiosk)"]
         KioskModule --> EventsModule
     end
 
-    subgraph DataAccess["Persistence Layer"]
+    subgraph DataAccess["Tầng Lưu trữ"]
         PrismaService["PrismaService (Global @prisma/client)"]
         PostgresDB[("PostgreSQL 16 Relational Engine")]
         
@@ -62,39 +62,36 @@ flowchart TD
     end
 ```
 
-### Supporting domains
+### Các module hỗ trợ khác
 
-The diagram above highlights the booking-critical path. The same NestJS
-application also hosts these cohesive modules:
+Bên cạnh luồng đặt lịch trọng yếu ở trên, cùng một ứng dụng NestJS còn vận hành các module sau:
 
-| Module | Responsibility |
+| Module | Trách nhiệm chính |
 | --- | --- |
-| `admin-users` | SUPER_ADMIN-only lifecycle, protected root accounts, role/security events |
-| `media` | Validated image uploads, free-space guards, concurrency-safe storage |
-| `monitoring` | Health checks, backup status, worker telemetry, retention controls |
-| `notifications` | Transactional outbox, notification fan-out, SSE + Web Push + SMTP escalation |
-| `operational-events` | SSE connection registry and realtime admin activity stream |
-| `public` | Read-only endpoints for marketing content and public service data |
-| `policies` | Versioned legal archive, SHA-256 integrity checks, consent evidence |
+| `admin-users` | Quản lý vòng đời tài khoản chỉ dành cho `SUPER_ADMIN`, bảo vệ tài khoản root, phát sự kiện thay đổi vai trò/bảo mật |
+| `media` | Upload ảnh có kiểm duyệt, kiểm tra dung lượng đĩa trống, tự động smart-crop ảnh Hero tỉ lệ `16:5` bằng `sharp` (`fit: 'cover'`, `position: 'attention'`), advisory lock khi kích hoạt Hero/About và xoay vòng 3 ảnh nổi bật trang chủ |
+| `monitoring` | Health check, trạng thái sao lưu, thông số worker và kiểm soát chính sách lưu trữ (retention) |
+| `notifications` | Transactional outbox, phân phối thông báo theo quyền/ưu tiên, SSE + Web Push + leo thang SMTP |
+| `operational-events` | Quản lý kết nối SSE và luồng sự kiện vận hành realtime cho Admin |
+| `public` | Các endpoint chỉ đọc cho trang giới thiệu công khai và bảng giá dịch vụ |
+| `policies` | Lưu trữ văn bản pháp lý theo phiên bản, kiểm tra toàn vẹn SHA-256 và bằng chứng đồng ý |
 
-### Notification delivery pipeline
+### Pipeline gửi thông báo
 
-Domain services append events to a transactional outbox inside the same database
-transaction as the business change. A leased worker then fans each event out to
-eligible recipients based on category subscriptions:
+Các service nghiệp vụ ghi sự kiện vào bảng outbox **trong cùng database transaction** với thay đổi dữ liệu chính. Sau đó một worker có cơ chế thuê khóa (lease) sẽ phân phối thông báo tới đúng người nhận theo cấu hình đăng ký:
 
 ```mermaid
 flowchart LR
-    Domain["Domain service<br/>(appointment, security, system alert)"]
+    Domain["Domain service<br/>(lịch hẹn, bảo mật, cảnh báo hệ thống)"]
     Outbox[("NotificationOutbox")]
     Worker["Outbox worker<br/>(lease + retry)"]
-    Prefs["Recipient preferences<br/>& category routing"]
-    SSE["SSE stream<br/>(in-app)"]
+    Prefs["Cấu hình người nhận<br/>& phân tuyến danh mục"]
+    SSE["Luồng SSE<br/>(trong ứng dụng)"]
     Push["Web Push worker<br/>(VAPID)"]
-    Mail["SMTP escalation<br/>(optional)"]
-    Retention["Retention sweeps<br/>(configurable)"]
+    Mail["SMTP cảnh báo<br/>(tuỳ chọn)"]
+    Retention["Dọn dẹp định kỳ<br/>(retention)"]
 
-    Domain -->|same tx| Outbox
+    Domain -->|cùng tx| Outbox
     Outbox --> Worker
     Worker --> Prefs
     Prefs --> SSE
@@ -103,19 +100,18 @@ flowchart LR
     Outbox --> Retention
 ```
 
-This guarantees that a browser refresh or transient delivery failure never loses a
-notification, while keeping the booking transaction fast.
+Cơ chế này đảm bảo việc tải lại trình duyệt hay lỗi mạng tạm thời không làm mất thông báo, đồng thời giữ transaction đặt lịch gọn và nhanh.
 
 ---
 
-## 3. High-Concurrency Multi-Guest Booking Flow
+## 3. Luồng đặt lịch đa khách đồng thời cao (Multi-Guest Booking)
 
-When a client submits an appointment request, the request passes through multi-layer validation and pessimistic row locking:
+Khi khách hàng gửi yêu cầu đặt lịch, request đi qua nhiều lớp kiểm tra hợp lệ và khóa dòng bi quan:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Customer (Browser)
+    actor Client as Khách hàng (Trình duyệt)
     participant API as AppointmentsController
     participant Svc as AppointmentsService
     participant DB as PostgreSQL (Prisma tx)
@@ -124,88 +120,88 @@ sequenceDiagram
     API->>Svc: createAppointment(dto, idempotencyKey)
     
     rect rgb(240, 248, 255)
-        Note over Svc,DB: Atomic Interactive Transaction ($transaction)
+        Note over Svc,DB: Transaction tương tác nguyên tử ($transaction)
         Svc->>DB: SELECT id FROM "BusinessSettings" WHERE "isSingleton" = true FOR UPDATE
-        Note over DB: Serializes concurrent booking requests
+        Note over DB: Tuần tự hóa các request đặt lịch đồng thời
         
-        Svc->>DB: Check existing appointment by idempotencyKey
-        alt Key exists with identical payload hash
-            Svc-->>Client: Return existing appointment (Idempotent 200 OK)
-        else Key exists with DIFFERENT payload hash
-            Svc-->>Client: Throw 409 Conflict (Idempotency conflict)
+        Svc->>DB: Kiểm tra lịch hẹn đã tồn tại theo idempotencyKey
+        alt Key đã tồn tại và hash payload trùng khớp
+            Svc-->>Client: Trả về lịch hẹn cũ (Idempotent 200 OK)
+        else Key đã tồn tại nhưng hash payload KHÁC
+            Svc-->>Client: Trả lỗi 409 Conflict (Idempotency conflict)
         end
         
-        Svc->>DB: Aggregate overlapping bookings SUM(partySize) in [startAt, endAt)
-        alt Overlapping partySize + dto.partySize > settings.totalCapacity
-            Svc-->>Client: Throw 409 Conflict (Salon capacity reached)
+        Svc->>DB: Cộng tổng SUM(partySize) các lịch chồng lấp trong [startAt, endAt)
+        alt Tổng khách chồng lấp + dto.partySize > settings.totalCapacity
+            Svc-->>Client: Trả lỗi 409 Conflict (Hết sức chứa salon)
         end
 
-        Svc->>DB: Upsert Customer record (by normalized phone)
-        Svc->>DB: Insert Appointment header (PENDING status, UTC times)
-        Svc->>DB: Insert AppointmentService records (Immutable price & duration snapshots)
-        Svc->>DB: Record PolicyAgreement (consent audit record)
-        Note over DB: Transaction commits & row lock releases
+        Svc->>DB: Upsert hồ sơ Customer (theo SĐT đã chuẩn hóa)
+        Svc->>DB: Tạo Appointment (trạng thái PENDING, thời gian lưu UTC)
+        Svc->>DB: Tạo AppointmentService (ảnh chụp bất biến giá & thời lượng)
+        Svc->>DB: Ghi nhận PolicyAgreement (bằng chứng đồng ý điều khoản)
+        Note over DB: Commit transaction & giải phóng khóa dòng
     end
 
-    Svc-->>Client: 201 Created (Appointment Details & Guest Summary)
+    Svc-->>Client: 201 Created (Chi tiết lịch hẹn & tóm tắt từng khách)
 ```
 
 ---
 
-## 4. Google OAuth 2.0 Single Sign-On (SSO) Sequence
+## 4. Luồng đăng nhập Google OAuth 2.0 Single Sign-On (SSO)
 
-Administrative authentication supports Google OAuth 2.0 with state verification preventing replay and session hijacking attacks:
+Khu vực quản trị hỗ trợ đăng nhập Google OAuth 2.0 kèm xác thực `state` nhằm chống tấn công CSRF và phát lại (replay):
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as Salon Administrator
-    participant Browser as Browser Client
+    actor Admin as Quản trị viên salon
+    participant Browser as Trình duyệt
     participant AuthCtrl as AuthController
     participant GoogleSvc as GoogleAuthService
     participant Google as Google Identity Server
     participant DB as PostgreSQL (Prisma)
 
-    Admin->>Browser: Clicks "Sign in with Google"
+    Admin->>Browser: Nhấn "Sign in with Google"
     Browser->>AuthCtrl: GET /api/auth/google
     AuthCtrl->>GoogleSvc: generateAuthUrl()
-    Note over GoogleSvc: Generates 32-byte CSPRNG state & rolling cookie (TTL 10m)
-    GoogleSvc-->>Browser: 302 Redirect to accounts.google.com/o/oauth2/v2/auth
+    Note over GoogleSvc: Sinh state CSPRNG 32-byte & lưu cookie cuốn chiếu (TTL 10 phút)
+    GoogleSvc-->>Browser: 302 Redirect tới accounts.google.com/o/oauth2/v2/auth
 
-    Admin->>Google: Authenticates with Google account
-    Google-->>Browser: 302 Redirect to /api/auth/google/callback?code=...&state=...
+    Admin->>Google: Xác thực bằng tài khoản Google
+    Google-->>Browser: 302 Redirect tới /api/auth/google/callback?code=...&state=...
     Browser->>AuthCtrl: GET /api/auth/google/callback?code=...&state=...
     
     AuthCtrl->>GoogleSvc: handleCallback(code, state)
-    GoogleSvc->>GoogleSvc: Validate state token, TTL (< 10 mins) & single-use consumption
-    GoogleSvc->>Google: Exchange authorization code for tokens
-    Google-->>GoogleSvc: Returns ID token & access token
-    GoogleSvc->>GoogleSvc: Verify ID token signature & extract subject ID (sub)
-    GoogleSvc->>DB: Find AdminUser by googleSubjectId or email
+    GoogleSvc->>GoogleSvc: Kiểm tra state, TTL (< 10 phút) & đánh dấu đã dùng một lần
+    GoogleSvc->>Google: Đổi authorization code lấy token
+    Google-->>GoogleSvc: Trả về ID token & access token
+    GoogleSvc->>GoogleSvc: Xác minh chữ ký ID token & trích xuất subject ID (sub)
+    GoogleSvc->>DB: Tìm AdminUser theo googleSubjectId hoặc email
     
-    alt User not found or inactive
-        GoogleSvc-->>Browser: 302 Redirect to /admin/login?error=unauthorized
-    else User authorized (ACTIVE)
-        GoogleSvc->>DB: Create Session record (32-byte entropy, SHA-256 tokenHash)
-        GoogleSvc-->>Browser: 302 Redirect to /admin/check-in with Set-Cookie: vip_admin_session
+    alt Không tìm thấy hoặc tài khoản bị vô hiệu hóa
+        GoogleSvc-->>Browser: 302 Redirect tới /admin/login?error=unauthorized
+    else Tài khoản hợp lệ (ACTIVE)
+        GoogleSvc->>DB: Tạo bản ghi Session (entropy 32-byte, lưu SHA-256 tokenHash)
+        GoogleSvc-->>Browser: 302 Redirect tới /admin/check-in kèm Set-Cookie: vip_admin_session
     end
 ```
 
 ---
 
-## 5. Domain Data Model & Entity Relationships
+## 5. Mô hình dữ liệu & Quan hệ thực thể
 
-The Prisma relational schema enforces referential integrity and composite business constraints:
+Prisma schema đảm bảo toàn vẹn tham chiếu và các ràng buộc nghiệp vụ ghép:
 
 ```mermaid
 erDiagram
-    BusinessSettings ||--o{ BusinessHour : "defines operating schedule"
-    ServiceCategory ||--o{ Service : "categorizes"
-    Customer ||--o{ Appointment : "books"
-    Customer ||--o{ CheckIn : "checks in"
-    Customer ||--o{ PolicyAgreement : "consents to"
-    Appointment ||--o{ AppointmentService : "contains service snapshots"
-    AdminUser ||--o{ Session : "authenticates"
+    BusinessSettings ||--o{ BusinessHour : "định nghĩa giờ mở cửa"
+    ServiceCategory ||--o{ Service : "phân loại"
+    Customer ||--o{ Appointment : "đặt lịch"
+    Customer ||--o{ CheckIn : "điểm danh"
+    Customer ||--o{ PolicyAgreement : "đồng ý điều khoản"
+    Appointment ||--o{ AppointmentService : "lưu ảnh chụp dịch vụ"
+    AdminUser ||--o{ Session : "xác thực"
 
     BusinessSettings {
         uuid id PK
@@ -266,23 +262,35 @@ erDiagram
     }
 ```
 
-### Key Data Integrity Invariants:
-- `@@unique([customerId, checkInBusinessDate])` in `CheckIn`: Guarantees at the database level that a customer cannot check in twice on the same calendar business day.
-- `idempotencyKey` Unique Index in `Appointment`: Ensures hardware-level uniqueness on client submission tokens.
-- `isSingleton` Unique Index in `BusinessSettings`: Enforces a single settings record in the table, enabling deterministic row locking.
+### Các bất biến toàn vẹn dữ liệu chính:
+- `@@unique([customerId, checkInBusinessDate])` trong `CheckIn`: đảm bảo ở tầng DB một khách hàng không thể check-in hai lần trong cùng một ngày kinh doanh của salon.
+- Unique index `idempotencyKey` trong `Appointment`: đảm bảo duy nhất tuyệt đối cho token chống gửi trùng từ client.
+- Unique index `isSingleton` trong `BusinessSettings`: đảm bảo chỉ có một bản ghi cấu hình duy nhất, cho phép khóa dòng `FOR UPDATE` tất định.
 
 ---
 
-## 6. Architecture Trade-Offs & Design Decisions
+## 6. Đánh đổi kiến trúc & Quyết định thiết kế
 
-### A. Decoupled Monolith vs. Microservices
-- **Decision:** Build as an independent monolith with clean modular boundaries rather than microservices.
-- **Rationale:** The application serves a single business entity with unified transactional requirements (booking capacity, customer records, and kiosk queues). Microservices would introduce distributed transaction overhead (Saga/2PC), network latency, and operational fragility without providing scaling benefits.
+### A. Monolith tách biệt so với Microservices
+- **Quyết định:** Xây dựng theo hướng monolith module hóa rõ ràng thay vì tách microservices.
+- **Lý do:** Hệ thống phục vụ một đơn vị salon duy nhất với nhu cầu giao dịch nguyên tử chặt chẽ (sức chứa đặt lịch, hồ sơ khách hàng, hàng đợi kiosk). Tách microservices sẽ làm phát sinh giao dịch phân tán (Saga/2PC), độ trễ mạng và chi phí vận hành không cần thiết.
 
-### B. PostgreSQL Row Locking vs. Redis Distributed Locks
-- **Decision:** Use PostgreSQL row-level locks (`SELECT ... FOR UPDATE`) within Prisma interactive transactions instead of Redis (`Redlock`).
-- **Rationale:** The booking engine requires strict atomicity across customer upsert, capacity validation, appointment creation, and service snapshot recording. Using PostgreSQL's native engine ensures that if the lock is acquired, the transaction commits or rolls back atomically in the same engine. Introducing Redis would require two-phase coordination and add an external stateful infrastructure failure point.
+### B. Khóa dòng PostgreSQL so với Khóa phân tán Redis
+- **Quyết định:** Dùng khóa dòng PostgreSQL (`SELECT ... FOR UPDATE`) trong interactive transaction của Prisma thay vì Redis (`Redlock`).
+- **Lý do:** Nghiệp vụ đặt lịch cần tính nguyên tử xuyên suốt từ upsert khách hàng, kiểm tra sức chứa, tạo lịch hẹn đến lưu ảnh chụp dịch vụ. Tận dụng trực tiếp engine PostgreSQL giúp commit/rollback đồng bộ trong một nơi, không phát sinh điểm lỗi phụ thuộc từ dịch vụ Redis bên ngoài.
 
-### C. Client Timezone vs. Server Timezone Authority
-- **Decision:** The server is the absolute authority on salon time. All database timestamps are persisted in UTC, while daily business dates are computed dynamically using `date-fns-tz` against the configured salon timezone (`America/New_York`).
-- **Rationale:** Prevents client clock skew, daylight saving anomalies, and mobile browser timezone discrepancies from corrupting appointment slots or walk-in queue dates.
+### C. Thẩm quyền múi giờ Server so với Client
+- **Quyết định:** Server là nguồn sự thật tuyệt đối về giờ salon. Mọi mốc thời gian trong DB đều lưu theo UTC, còn ngày kinh doanh được tính động bằng `date-fns-tz` dựa trên `BusinessSettings.timezone` (mặc định `America/New_York`).
+- **Lý do:** Ngăn lỗi lệch đồng hồ client, chuyển giờ mùa hè (DST) và khác biệt múi giờ giữa trình duyệt người dùng với địa điểm salon.
+
+### D. Quy tắc cửa sổ báo cáo Business Overview (`7d / 30d / 90d`)
+- **Quyết định:** Endpoint `GET /api/admin/appointments/dashboard-stats?range=7d|30d|90d` lọc các lịch hẹn có `startAt` nằm trong `[00:00:00 của (days - 1) ngày trước, 23:59:59.999 của ngày hôm nay]` theo **`BusinessSettings.timezone`**, và so sánh với kỳ trước liền kề cùng độ dài.
+- **Phạm vi trạng thái:**
+  - `Appointments` & `Recent appointments`: tính **mọi trạng thái** trong khung ngày.
+  - `Revenue`, `Daily revenue`, `Service categories`: cộng **mọi trạng thái trừ `CANCELLED` và `NO_SHOW`** (không yêu cầu `COMPLETED`).
+  - `Completed` & `Completion rate`: chỉ đếm lịch ở trạng thái **`COMPLETED`**.
+- **Hệ quả chủ đích:** Lịch hẹn đặt cho **ngày mai hoặc ngày trong tương lai** (`startAt > cuối ngày hôm nay theo giờ salon`) vẫn xuất hiện ngay tại `/admin/appointments`, nhưng **chưa được cộng vào Business Overview** kể cả khi bấm `COMPLETED` sớm, nhằm đảm bảo doanh thu và KPI báo cáo phản ánh đúng **ngày phục vụ**. Ngoài ra, luồng `createAdminAppointment` hiện chỉ phát sự kiện realtime `check_in.completed` khi đánh dấu check-in ngay; nếu mở sẵn tab Business Overview ở tab khác khi tạo lịch qua modal Admin, người dùng bấm nút **Refresh** để tải lại số liệu.
+
+### E. Xử lý ảnh Hero `16:5` thông minh trên backend
+- **Quyết định:** Khi upload ảnh `HERO`, backend dùng `sharp` để tự động resize & smart-crop (`fit: 'cover'`, `position: 'attention'`, giới hạn chiều rộng tối đa `2560px`, không upscale ảnh nhỏ) về đúng tỉ lệ `16:5`, kết hợp trình cắt ảnh (`MediaImageCropper`) trên giao diện Admin.
+- **Lý do:** Cho phép quản lý tải lên ảnh ở nhiều kích thước khác nhau mà không bị từ chối cứng hoặc vỡ khung banner trang chủ.
