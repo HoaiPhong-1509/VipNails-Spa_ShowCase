@@ -14,15 +14,12 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
 import { UpdateMediaDto } from './dto/update-media.dto';
+import { resolveUploadDir } from './upload-dir.util';
 
 @Injectable()
 export class MediaService {
   private readonly logger = new Logger(MediaService.name);
-  private readonly uploadDir = path.resolve(
-    process.cwd(),
-    process.env.UPLOAD_DIR ||
-      (process.platform === 'win32' ? '../uploads' : '/app/uploads'),
-  );
+  private readonly uploadDir = resolveUploadDir();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -38,8 +35,10 @@ export class MediaService {
     if (typeof fs.mkdir === 'function') {
       try {
         await fs.mkdir(this.uploadDir, { recursive: true });
-      } catch {
-        // directory might already exist
+      } catch (error: unknown) {
+        this.logger.warn(
+          `Failed to ensure upload directory '${this.uploadDir}': ${(error as Error).message}`,
+        );
       }
     }
 

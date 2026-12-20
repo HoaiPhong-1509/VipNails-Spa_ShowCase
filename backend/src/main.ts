@@ -1,12 +1,13 @@
 import './load-env';
 import express, { Request, Response, NextFunction } from 'express';
-import * as path from 'path';
+import * as fs from 'fs';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import * as cookieParserPkg from 'cookie-parser';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { validateAppOrigin } from './common/guards/csrf.guard';
+import { resolveUploadDir } from './media/upload-dir.util';
 
 const cookieParser = cookieParserPkg.default || cookieParserPkg;
 
@@ -36,11 +37,14 @@ async function bootstrap() {
     next();
   });
 
-  const uploadDir = path.resolve(
-    process.cwd(),
-    process.env.UPLOAD_DIR ||
-      (process.platform === 'win32' ? '../uploads' : '/app/uploads'),
-  );
+  const uploadDir = resolveUploadDir();
+  try {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  } catch (error: unknown) {
+    console.warn(
+      `Failed to ensure upload directory '${uploadDir}': ${(error as Error).message}`,
+    );
+  }
   app.use('/media', express.static(uploadDir));
 
   app.use(cookieParser());
