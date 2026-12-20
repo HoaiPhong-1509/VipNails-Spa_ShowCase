@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { Eye, EyeOff, Move, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { Slider } from "../../ui/Slider";
 
@@ -33,14 +33,14 @@ export interface CropSpec {
 
 export const CROP_SPECS: Record<CropUsage, CropSpec> = {
   HERO: {
-    aspect: 16 / 5,
+    aspect: 16 / 9,
     maxWidth: 2560,
-    aspectLabel: "16:5",
-    aspectClass: "aspect-[16/5]",
-    recommendedLabel: "2560 × 800 px",
-    lowResMinWidth: 1200,
-    lowResMinHeight: 375,
-    targetDescription: "Homepage panoramic hero banner (16:5)",
+    aspectLabel: "16:9",
+    aspectClass: "aspect-video",
+    recommendedLabel: "1920 × 1080 px (max 2560 × 1440 px)",
+    lowResMinWidth: 1280,
+    lowResMinHeight: 720,
+    targetDescription: "Homepage full-screen hero banner (16:9)",
   },
   ABOUT: {
     aspect: 5 / 4,
@@ -228,6 +228,7 @@ export function MediaImageCropper({
     imgDisplayH: number;
   } | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
+  const [showHeroGuide, setShowHeroGuide] = React.useState(true);
 
   const commitCrop = React.useCallback(
     (candidate: CropState) => {
@@ -362,16 +363,32 @@ export function MediaImageCropper({
             <div className="absolute inset-x-0 top-2/3 h-px bg-white/60 shadow-2xs" />
           </div>
 
-          {/* Hero desktop headline safe-zone indicator */}
-          {usage === "HERO" && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-2 left-2 w-[42%] rounded-md border border-dashed border-amber-300/80 bg-slate-950/15 hidden sm:flex items-end p-2"
-            >
-              <span className="text-[10px] font-semibold text-white/90 bg-slate-900/65 px-1.5 py-0.5 rounded">
-                Headline safe zone
-              </span>
-            </div>
+          {/* Hero full-screen slanted navy panel & headline preview guide */}
+          {usage === "HERO" && showHeroGuide && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-[56%] bg-[#00172e]/85 [clip-path:polygon(0_0,100%_0,87%_100%,0_100%)] flex flex-col justify-center pl-4 sm:pl-6 pr-8"
+              >
+                <div className="space-y-0.5 leading-none font-display font-extrabold tracking-tight">
+                  <span className="block text-[11px] sm:text-sm text-white">Premium</span>
+                  <span className="block text-xs sm:text-base text-brand">Nail &amp; Spa</span>
+                  <span className="block text-[11px] sm:text-sm text-white">Services</span>
+                </div>
+                <span className="mt-2.5 inline-flex w-fit items-center border border-white/70 px-2 py-0.5 text-[8px] sm:text-[9px] font-semibold text-white">
+                  Book Appointment &rarr;
+                </span>
+                <span className="mt-2 text-[9px] leading-tight text-white/75 hidden sm:block max-w-[190px]">
+                  Navy panel covers left side &mdash; position subject on the right
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-2 right-2 rounded bg-slate-900/75 px-2 py-0.5 text-[10px] font-medium text-white/95 backdrop-blur-xs"
+              >
+                Photo showcase area
+              </div>
+            </>
           )}
 
           {/* Subtle drag hint */}
@@ -408,6 +425,24 @@ export function MediaImageCropper({
             end={<ZoomIn className="h-4 w-4 text-slate-400" aria-hidden="true" />}
           />
         </div>
+        {usage === "HERO" && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={disabled}
+            onClick={() => setShowHeroGuide((prev) => !prev)}
+            title={showHeroGuide ? "Hide hero overlay guide" : "Show hero overlay guide"}
+            className="shrink-0"
+          >
+            {showHeroGuide ? (
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{showHeroGuide ? "Hide Guide" : "Show Guide"}</span>
+          </Button>
+        )}
         <Button
           type="button"
           variant="secondary"

@@ -114,6 +114,7 @@ export default function LocationPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
+                  className="rounded-none"
                   onClick={() => setIsHoursOpen(false)}
                   aria-label="Collapse opening hours"
                 >
@@ -174,7 +175,7 @@ export default function LocationPage() {
                 variant="secondary"
                 size="default"
                 onClick={() => setIsHoursOpen(true)}
-                className="shadow-lg whitespace-nowrap"
+                className="rounded-none shadow-lg whitespace-nowrap"
                 aria-label="View opening hours"
               >
                 <Calendar size={15} className="text-accent" />
@@ -204,7 +205,7 @@ export default function LocationPage() {
               <span>{displayAddress}</span>
               <ArrowUpRight size={13} />
             </a>
-            <CopyButton value={displayAddress} label="Copy" />
+            <CopyButton value={displayAddress} label="Copy" className="rounded-none" />
           </div>
         </div>
       </ScrollReveal>

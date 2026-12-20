@@ -109,15 +109,29 @@ export class MediaService {
       let sharpInstance = sharp(file.buffer);
 
       if (usage === MediaUsage.HERO) {
-        // Automatically resize & smart-crop any valid image into the 16:5 Hero banner aspect ratio
-        // Cap width at 2560px (2560x800 optimal) and avoid upscaling smaller uploads to preserve sharpness.
+        // Automatically resize & smart-crop any valid image into the 16:9 full-screen Hero aspect ratio.
+        // Cap at 2560x1440 without upscaling smaller uploads in either dimension.
         const HERO_MAX_WIDTH = 2560;
-        const HERO_ASPECT_RATIO = 16 / 5;
-        const targetWidth = Math.min(HERO_MAX_WIDTH, originalMetadata.width);
-        const targetHeight = Math.max(
-          1,
-          Math.round(targetWidth / HERO_ASPECT_RATIO),
-        );
+        const HERO_MAX_HEIGHT = 1440;
+        const HERO_ASPECT_RATIO = 16 / 9;
+        const boundedW = Math.min(HERO_MAX_WIDTH, originalMetadata.width);
+        const boundedH = Math.min(HERO_MAX_HEIGHT, originalMetadata.height);
+
+        let targetWidth: number;
+        let targetHeight: number;
+        if (boundedW / boundedH > HERO_ASPECT_RATIO) {
+          targetHeight = Math.max(1, boundedH);
+          targetWidth = Math.max(
+            1,
+            Math.round(targetHeight * HERO_ASPECT_RATIO),
+          );
+        } else {
+          targetWidth = Math.max(1, boundedW);
+          targetHeight = Math.max(
+            1,
+            Math.round(targetWidth / HERO_ASPECT_RATIO),
+          );
+        }
 
         sharpInstance = sharpInstance.resize({
           width: targetWidth,

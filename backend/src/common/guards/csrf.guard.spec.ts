@@ -62,10 +62,7 @@ describe('CsrfGuard & validateAppOrigin', () => {
 
       it('should throw if APP_ORIGIN contains credentials', () => {
         expect(() =>
-          validateAppOrigin(
-            'https://user:pass@example.com',
-            'production',
-          ),
+          validateAppOrigin('https://user:pass@example.com', 'production'),
         ).toThrow(
           'FATAL: APP_ORIGIN must not contain credentials (username/password)',
         );
@@ -90,15 +87,15 @@ describe('CsrfGuard & validateAppOrigin', () => {
       });
 
       it('should return normalized origin for valid HTTPS URL', () => {
-        expect(
-          validateAppOrigin('https://example.com', 'production'),
-        ).toBe('https://example.com');
+        expect(validateAppOrigin('https://example.com', 'production')).toBe(
+          'https://example.com',
+        );
       });
 
       it('should strip trailing slash and normalize origin', () => {
-        expect(
-          validateAppOrigin('https://example.com/', 'production'),
-        ).toBe('https://example.com');
+        expect(validateAppOrigin('https://example.com/', 'production')).toBe(
+          'https://example.com',
+        );
       });
     });
 

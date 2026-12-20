@@ -164,6 +164,12 @@
     outline-color: var(--arc-white);
   }
 
+  [data-hero-surface="dark"] :focus-visible:not([tabindex="-1"]),
+  [data-header-surface="dark"] :focus-visible:not([tabindex="-1"]),
+  [data-dark-surface="true"] :focus-visible:not([tabindex="-1"]) {
+    outline-color: var(--arc-white);
+  }
+
   /* Compound search inputs where the outer rounded container owns focus styling. */
   [data-arc-search-input]:focus-visible {
     outline: none;

@@ -6,6 +6,7 @@ import { SITE_ORIGIN } from "@/lib/constants/site";
 import { ScrollReveal } from "../../components/public/ScrollReveal";
 import { SignatureServicesSection } from "../../components/public/SignatureServicesSection";
 import { ActionLink } from "../../components/public/ActionLink";
+import { HomeHero } from "../../components/public/HomeHero";
 
 export const metadata: Metadata = {
   title: "Welcome to VIP Nails & Spa",
@@ -97,54 +98,18 @@ export default async function HomePage() {
   return (
     <div className="overflow-hidden">
       {/* 1. HERO SECTION */}
-      <section className="bg-background pt-4 pb-12 sm:pt-5 sm:pb-16 lg:pb-16">
-        <div className="w-full max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6">
-          {/* Panoramic Hero Banner */}
-          <div className="relative w-full overflow-hidden rounded-2xl border border-default bg-surface-subtle flex flex-col sm:flex-row sm:items-center sm:min-h-[300px] md:min-h-[340px] lg:h-[clamp(340px,52vh,460px)]">
-            <div className="relative h-48 w-full shrink-0 overflow-hidden sm:absolute sm:inset-0 sm:h-full">
-              <Image
-                src={heroImage && heroImage.filename ? `/media/${heroImage.filename}` : "/hero.png"}
-                alt={heroImage?.altText || "Premium Nail & Spa Services in Metropolis, NY"}
-                fill
-                priority
-                unoptimized={!!heroImage}
-                className="object-cover object-right sm:object-center"
-                sizes="(max-width: 1440px) 100vw, 1440px"
-              />
-            </div>
-            <div className="relative z-10 w-full bg-surface-subtle px-5 py-5 border-t border-default sm:bg-transparent sm:border-t-0 sm:px-10 sm:py-10 lg:px-14">
-              <h1 className="sm:max-w-[48%] lg:max-w-[42%] text-2xl sm:text-4xl lg:text-[46px] font-display font-extrabold text-primary leading-[1.12] tracking-tight text-left">
-                Premium Nail &amp;{" "}
-                <span className="text-accent">Spa Services</span>{" "}
-                in Metropolis, NY
-              </h1>
-            </div>
-          </div>
-
-          {/* Value Proposition & Primary CTAs */}
-          <div className="mt-8 sm:mt-10 max-w-3xl mx-auto text-center">
-            <p className="text-base sm:text-lg md:text-xl font-medium text-foreground leading-relaxed">
-              Experience professional manicures, pedicures, nail care, and relaxing spa treatments at{" "}
-              <span className="font-bold text-primary">{businessName}</span> in Metropolis, NY. Book your appointment today.
-            </p>
-            <div className="mt-6 sm:mt-7 flex flex-col sm:flex-row gap-3.5 justify-center items-stretch sm:items-center">
-              <ActionLink href="/book" variant="brand" size="lg">
-                <span>Book Appointment</span>
-                <ArrowRight size={17} />
-              </ActionLink>
-              <ActionLink href="/services" variant="secondary" size="lg">
-                View Our Services
-              </ActionLink>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HomeHero
+        businessName={businessName}
+        city={settings.city || "Metropolis"}
+        state={settings.state || "NY"}
+        heroImage={heroImage}
+      />
 
       {/* 2. SIGNATURE SERVICES PREVIEW */}
       <SignatureServicesSection categories={categories} />
 
       {/* 3. GALLERY / EXPERIENCE SHOWCASE */}
-      <section className="py-16 sm:py-24 bg-primary text-background">
+      <section data-dark-surface="true" className="py-16 sm:py-24 bg-[#00172e] text-background">
         <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             <ScrollReveal>

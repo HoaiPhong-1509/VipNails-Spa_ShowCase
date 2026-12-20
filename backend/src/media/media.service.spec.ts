@@ -178,7 +178,7 @@ describe('MediaService', () => {
       ).rejects.toThrow(HttpException);
     });
 
-    it('should resize oversized HERO images to 2560x800 (16:5)', async () => {
+    it('should resize oversized HERO images to 2560x1440 (16:9)', async () => {
       const resizeMock = jest.fn().mockReturnThis();
       const heroSharpInstance = {
         metadata: jest
@@ -191,7 +191,7 @@ describe('MediaService', () => {
       const outputSharpInstance = {
         metadata: jest
           .fn()
-          .mockResolvedValue({ width: 2560, height: 800, format: 'webp' }),
+          .mockResolvedValue({ width: 2560, height: 1440, format: 'webp' }),
       };
       (sharp as unknown as jest.Mock)
         .mockImplementationOnce(() => heroSharpInstance)
@@ -206,13 +206,13 @@ describe('MediaService', () => {
       expect(result).toEqual({ id: 'hero-1' });
       expect(resizeMock).toHaveBeenCalledWith({
         width: 2560,
-        height: 800,
+        height: 1440,
         fit: 'cover',
         position: 'attention',
       });
     });
 
-    it('should auto-resize and crop 16:9 HERO images (1920x1080) to 1920x600 (16:5)', async () => {
+    it('should keep 16:9 HERO images (1920x1080) at 1920x1080', async () => {
       const resizeMock = jest.fn().mockReturnThis();
       const heroSharpInstance = {
         metadata: jest
@@ -225,7 +225,7 @@ describe('MediaService', () => {
       const outputSharpInstance = {
         metadata: jest
           .fn()
-          .mockResolvedValue({ width: 1920, height: 600, format: 'webp' }),
+          .mockResolvedValue({ width: 1920, height: 1080, format: 'webp' }),
       };
       (sharp as unknown as jest.Mock)
         .mockImplementationOnce(() => heroSharpInstance)
@@ -240,13 +240,13 @@ describe('MediaService', () => {
       expect(result).toEqual({ id: 'hero-2' });
       expect(resizeMock).toHaveBeenCalledWith({
         width: 1920,
-        height: 600,
+        height: 1080,
         fit: 'cover',
         position: 'attention',
       });
     });
 
-    it('should accept smaller HERO images (1200x900) and auto-resize to 1200x375 (16:5)', async () => {
+    it('should accept smaller HERO images (1200x900) and auto-resize to 1200x675 (16:9)', async () => {
       const resizeMock = jest.fn().mockReturnThis();
       const heroSharpInstance = {
         metadata: jest
@@ -259,7 +259,7 @@ describe('MediaService', () => {
       const outputSharpInstance = {
         metadata: jest
           .fn()
-          .mockResolvedValue({ width: 1200, height: 375, format: 'webp' }),
+          .mockResolvedValue({ width: 1200, height: 675, format: 'webp' }),
       };
       (sharp as unknown as jest.Mock)
         .mockImplementationOnce(() => heroSharpInstance)
@@ -274,7 +274,41 @@ describe('MediaService', () => {
       expect(result).toEqual({ id: 'hero-3' });
       expect(resizeMock).toHaveBeenCalledWith({
         width: 1200,
-        height: 375,
+        height: 675,
+        fit: 'cover',
+        position: 'attention',
+      });
+    });
+
+    it('should crop ultra-wide HERO images (2560x800) to 1422x800 (16:9) without upscaling height', async () => {
+      const resizeMock = jest.fn().mockReturnThis();
+      const heroSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 2560, height: 800, format: 'jpeg' }),
+        resize: resizeMock,
+        webp: jest.fn().mockReturnThis(),
+        toBuffer: jest.fn().mockResolvedValue(Buffer.from('fake-hero-buffer')),
+      };
+      const outputSharpInstance = {
+        metadata: jest
+          .fn()
+          .mockResolvedValue({ width: 1422, height: 800, format: 'webp' }),
+      };
+      (sharp as unknown as jest.Mock)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => heroSharpInstance)
+        .mockImplementationOnce(() => outputSharpInstance);
+      (fs.writeFile as jest.Mock).mockResolvedValue(undefined);
+      (prisma.mediaAsset.create as jest.Mock).mockResolvedValue({
+        id: 'hero-4',
+      });
+
+      const result = await service.uploadMedia(mockFile, MediaUsage.HERO);
+      expect(result).toEqual({ id: 'hero-4' });
+      expect(resizeMock).toHaveBeenCalledWith({
+        width: 1422,
+        height: 800,
         fit: 'cover',
         position: 'attention',
       });

@@ -70,7 +70,7 @@ export default function ContactPage() {
               </p>
             )}
           </div>
-          <CopyButton value={displayPhone} label="Copy phone" />
+          <CopyButton value={displayPhone} label="Copy phone" className="rounded-none" />
         </div>
 
         {/* Email Correspondence */}
@@ -94,7 +94,7 @@ export default function ContactPage() {
               </p>
             )}
           </div>
-          <CopyButton value={displayEmail} label="Copy email" />
+          <CopyButton value={displayEmail} label="Copy email" className="rounded-none" />
         </div>
 
         {/* Studio Location */}
@@ -111,7 +111,7 @@ export default function ContactPage() {
               {settings.city || "Metropolis"}, {settings.state || "NY"} {settings.postalCode || "10001"}
             </p>
           </div>
-          <CopyButton value={displayAddress} label="Copy address" />
+          <CopyButton value={displayAddress} label="Copy address" className="rounded-none" />
         </div>
 
         {/* Social Channels */}
@@ -124,7 +124,7 @@ export default function ContactPage() {
               href="https://www.instagram.com/example-vip-nails-spa/"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between gap-2 rounded-lg bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
+              className="group flex items-center justify-between gap-2 rounded-none bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
               aria-label="Follow VIP Nails & Spa on Instagram"
             >
               <span className="flex items-center gap-2 min-w-0">
@@ -137,7 +137,7 @@ export default function ContactPage() {
               href="https://www.facebook.com/example-vip-nails-spa"
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-center justify-between gap-2 rounded-lg bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
+              className="group flex items-center justify-between gap-2 rounded-none bg-surface border border-default hover:border-primary px-3 py-2.5 text-sm font-semibold text-primary transition-colors"
               aria-label="Follow VIP Nails & Spa on Facebook"
             >
               <span className="flex items-center gap-2 min-w-0">

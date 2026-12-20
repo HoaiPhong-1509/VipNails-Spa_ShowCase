@@ -208,7 +208,7 @@ export function ServicesCatalog({ categories }: ServicesCatalogProps) {
 
         {/* Bottom Booking Banner */}
         {categories.length > 0 && (
-          <div className="mt-14 sm:mt-16 rounded-2xl bg-primary text-background p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div data-dark-surface="true" className="mt-14 sm:mt-16 rounded-2xl bg-[#00172e] text-background p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div>
               <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-tight">
                 Ready to pamper yourself?

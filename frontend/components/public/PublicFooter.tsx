@@ -40,7 +40,7 @@ export function PublicFooter() {
   const businessName = settings.businessName || "VIP Nails & Spa";
 
   return (
-    <footer className="bg-primary text-background border-t border-background/10">
+    <footer className="bg-[#00172e] text-background border-t border-white/15">
       <div className="max-w-[1440px] mx-auto px-3.5 sm:px-5 lg:px-6 py-14 sm:py-16">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
           {/* Brand Column */}
@@ -50,7 +50,7 @@ export function PublicFooter() {
               alt={businessName}
               width={200}
               height={48}
-              className="h-11 w-auto object-contain mb-4 filter brightness-0 invert"
+              className="h-11 w-auto object-contain mb-4"
             />
             <p className="text-sm text-background/80 leading-relaxed max-w-sm mb-6">
               Professional nail care, soothing pedicures, and attentive spa services in a clean, relaxing environment.
@@ -64,7 +64,7 @@ export function PublicFooter() {
                 href="https://www.facebook.com/example-vip-nails-spa"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-background/20 text-background/85 hover:text-book-hover hover:border-book-hover transition-colors"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-background/20 text-background/85 hover:text-book-hover hover:border-book-hover transition-colors"
                 aria-label="Facebook"
               >
                 <Facebook size={18} />
@@ -73,7 +73,7 @@ export function PublicFooter() {
                 href="https://www.instagram.com/example-vip-nails-spa/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-background/20 text-background/85 hover:text-book-hover hover:border-book-hover transition-colors"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-none border border-background/20 text-background/85 hover:text-book-hover hover:border-book-hover transition-colors"
                 aria-label="Instagram"
               >
                 <Instagram size={18} />

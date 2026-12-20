@@ -1,7 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 
-type ActionLinkVariant = "brand" | "primary" | "secondary" | "outline-dark";
+type ActionLinkVariant = "brand" | "primary" | "secondary" | "outline-dark" | "outline-white";
 type ActionLinkSize = "sm" | "md" | "lg";
 
 interface ActionLinkProps
@@ -22,12 +22,14 @@ const VARIANT_CLASSES: Record<ActionLinkVariant, string> = {
     "bg-surface text-foreground border border-border-strong hover:border-primary hover:bg-surface-subtle",
   "outline-dark":
     "bg-transparent text-background border border-background/40 hover:bg-book hover:border-book hover:text-on-book",
+  "outline-white":
+    "bg-transparent text-white border border-white/85 hover:bg-white/10 hover:border-white",
 };
 
 const SIZE_CLASSES: Record<ActionLinkSize, string> = {
-  sm: "min-h-8 px-3.5 py-1.5 text-xs sm:text-sm rounded-lg",
-  md: "min-h-10 px-5 py-2.5 text-sm rounded-lg",
-  lg: "min-h-12 px-7 py-3 text-sm sm:text-base rounded-lg",
+  sm: "min-h-8 px-3.5 py-1.5 text-xs sm:text-sm rounded-none",
+  md: "min-h-10 px-5 py-2.5 text-sm rounded-none",
+  lg: "min-h-12 px-7 py-3 text-sm sm:text-base rounded-none",
 };
 
 export function ActionLink({

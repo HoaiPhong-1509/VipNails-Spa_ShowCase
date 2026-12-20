@@ -112,9 +112,7 @@ describe('operational-error-sanitizer (Phase H2-E)', () => {
     });
 
     const unknownRes = classifyOperationalError(
-      new Error(
-        'Something sensitive admin@example.com https://internal.local',
-      ),
+      new Error('Something sensitive admin@example.com https://internal.local'),
     );
     expect(unknownRes.category).toBe('UNKNOWN_ERROR');
     expect(unknownRes.redactedSummary).not.toContain('admin@example.com');
